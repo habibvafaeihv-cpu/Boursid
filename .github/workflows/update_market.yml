@@ -15,67 +15,77 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Fetch TSETMC market watch
-        env:
-          PYTHONUNBUFFERED: "1"
+      - name: Install Excel reader
+        run: python -m pip install --disable-pip-version-check openpyxl
+
+      - name: Download and convert TSETMC market watch
         run: |
           python - <<'PY'
+          import gzip
           import json
           from datetime import datetime, timezone
           from pathlib import Path
           from urllib.request import Request, urlopen
+          from io import BytesIO
+          from openpyxl import load_workbook
 
-          url = (
-              "https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch"
-              "?market=0&industrialGroup="
-              "&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2"
-              "&paperTypes%5B2%5D=3&paperTypes%5B3%5D=4"
-              "&paperTypes%5B4%5D=5&paperTypes%5B5%5D=6"
-              "&paperTypes%5B6%5D=7&paperTypes%5B7%5D=8"
-              "&paperTypes%5B8%5D=9&showTraded=false"
-              "&withBestLimits=false&hEven=0&RefID=0"
-          )
+          url = "https://old.tsetmc.com/tsev2/excel/MarketWatchPlus.aspx?d=0"
           headers = {
-              "Accept": "application/json, text/plain, */*",
-              "Accept-Language": "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7",
-              "Origin": "https://www.tsetmc.com",
+              "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+              "Accept": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/octet-stream, */*",
               "Referer": "https://www.tsetmc.com/",
-              "User-Agent": (
-                  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                  "AppleWebKit/537.36 (KHTML, like Gecko) "
-                  "Chrome/130.0.0.0 Safari/537.36"
-              ),
           }
 
           request = Request(url, headers=headers)
-          with urlopen(request, timeout=30) as response:
-              raw = response.read().decode("utf-8-sig")
-              if response.status != 200:
-                  raise RuntimeError(f"TSETMC HTTP status: {response.status}")
+          with urlopen(request, timeout=60) as response:
+              body = response.read()
+              status = response.status
+              content_type = response.headers.get("Content-Type", "")
 
-          payload = json.loads(raw)
-          rows = payload.get("marketwatch") if isinstance(payload, dict) else None
-          if not isinstance(rows, list) or not rows:
+          if status != 200 or not body:
+              raise RuntimeError(f"TSETMC پاسخ نامعتبر داد: HTTP {status}")
+
+          if body[:2] == b"\x1f\x8b":
+              body = gzip.decompress(body)
+
+          if not body.startswith(b"PK"):
+              sample = body[:300].decode("utf-8", errors="replace")
               raise RuntimeError(
-                  "TSETMC پاسخ معتبرِ دارای فهرست نمادها نداد؛ "
-                  "فایل داده به‌روزرسانی نشد."
+                  "پاسخ TSETMC فایل XLSX معتبر نیست. "
+                  f"Content-Type={content_type}; پاسخ آغازین: {sample}"
               )
 
+          workbook = load_workbook(BytesIO(body), read_only=True, data_only=True)
+          sheet = workbook.active
+          sheet_name = sheet.title
+          rows = []
+          for row in sheet.iter_rows(values_only=True):
+              values = list(row)
+              if any(value is not None for value in values):
+                  rows.append(values)
+          workbook.close()
+
+          if len(rows) < 2:
+              raise RuntimeError("فایل اکسل دریافت شد اما ردیف داده کافی ندارد.")
+
           output = {
-              "source": "TSETMC",
+              "source": "TSETMC old MarketWatchPlus XLSX",
               "fetched_at": datetime.now(timezone.utc).isoformat(),
-              "count": len(rows),
-              "marketwatch": rows,
+              "sheet": sheet_name,
+              "row_count": len(rows),
+              "content_type": content_type,
+              "rows": rows,
           }
+
           Path("data").mkdir(exist_ok=True)
           Path("data/marketwatch.json").write_text(
-              json.dumps(output, ensure_ascii=False, separators=(",", ":")),
+              json.dumps(output, ensure_ascii=False, separators=(",", ":"), default=str),
               encoding="utf-8",
           )
-          print(f"Saved {len(rows)} market rows.")
+          print(f"موفق: {len(rows)} ردیف از فایل اکسل به JSON تبدیل شد.")
           PY
 
-      - name: Commit updated data
+      - name: Commit updated market data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
