@@ -222,3 +222,306 @@ $('scanQuery').addEventListener('keydown',e=>{if(e.key==='Enter')runScan()});$('
 </script>
 </body>
 </html>
+عالی. حالا قسمت دوم کد را دقیقاً زیر قسمت اول، در همان فایل `index.html` اضافه کن.
+
+این قسمت روش دریافت مستقیم اطلاعات از API عمومی TSETMC و توابع پردازش اطلاعات را دارد.
+
+```html
+<script>
+const API = "https://cdn.tsetmc.com/api/";
+
+async function getJSON(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      signal: controller.signal,
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error("خطای دریافت اطلاعات: " + response.status);
+    }
+
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function findArray(data, names) {
+  for (const name of names) {
+    if (Array.isArray(data?.[name])) return data[name];
+  }
+
+  for (const value of Object.values(data || {})) {
+    if (Array.isArray(value)) return value;
+  }
+
+  return [];
+}
+
+function findObject(data, names) {
+  for (const name of names) {
+    if (data?.[name] && typeof data[name] === "object") {
+      return data[name];
+    }
+  }
+
+  return data || {};
+}
+
+function number(value) {
+  const result = Number(value);
+  return Number.isFinite(result) ? result : 0;
+}
+
+function formatNumber(value) {
+  return number(value).toLocaleString("fa-IR");
+}
+
+function formatPercent(value) {
+  return number(value).toFixed(2) + "٪";
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+// جست‌وجوی نماد در TSETMC
+async function searchInstrument(query) {
+  const url = API + "Instrument/GetInstrumentSearch/" +
+    encodeURIComponent(query);
+
+  const data = await getJSON(url);
+  const items = findArray(data, ["instrumentSearch", "instrument"]);
+
+  return items.map(item => ({
+    code: item.insCode || item.inscode || item.InsCode,
+    symbol: item.lVal18AFC || item.symbol || item.Symbol || "",
+    name: item.lVal30 || item.name || item.Name || "",
+    industry: item.sector || item.sectorName || ""
+  })).filter(item => item.code);
+}
+
+// دریافت اطلاعات قیمت یک نماد
+async function getPriceInfo(code) {
+  const url = API + "ClosingPrice/GetClosingPriceInfo/" +
+    encodeURIComponent(code);
+
+  const data = await getJSON(url);
+
+  return findObject(data, [
+    "closingPriceInfo",
+    "closingPrice",
+    "instrument"
+  ]);
+}
+
+// دریافت سابقه قیمت
+async function getDailyHistory(code, count = 30) {
+  const url = API + "ClosingPrice/GetClosingPriceDailyList/" +
+    encodeURIComponent(code) + "/" + count;
+
+  const data = await getJSON(url);
+
+  return findArray(data, [
+    "closingPriceDaily",
+    "closingPriceDailyList"
+  ]);
+}
+
+// دریافت اطلاعات حقیقی و حقوقی
+async function getClientHistory(code) {
+  const url = API + "ClientType/GetClientTypeHistory/" +
+    encodeURIComponent(code);
+
+  const data = await getJSON(url);
+
+  return findArray(data, [
+    "clientType",
+    "clientTypeHistory"
+  ]);
+}
+
+// تبدیل اطلاعات قیمت به قالب یکسان
+function normalizePrice(info, instrument) {
+  const last = number(
+    info.pDrCotVal ??
+    info.lastPrice ??
+    info.price
+  );
+
+  const closing = number(
+    info.pClosing ??
+    info.closingPrice
+  );
+
+  const yesterday = number(
+    info.priceYesterday ??
+    info.yesterdayPrice
+  );
+
+  const volume = number(
+    info.qTotTran5J ??
+    info.volume
+  );
+
+  const change = yesterday
+    ? ((closing - yesterday) / yesterday) * 100
+    : 0;
+
+  return {
+    code: instrument.code,
+    symbol: instrument.symbol,
+    name: instrument.name,
+    industry: instrument.industry,
+    last,
+    closing,
+    yesterday,
+    volume,
+    change
+  };
+}
+
+// محاسبه میانگین
+function average(values) {
+  const valid = values.map(number).filter(v => v > 0);
+
+  if (!valid.length) return 0;
+
+  return valid.reduce((a, b) => a + b, 0) / valid.length;
+}
+
+// محاسبه RSI
+function calculateRSI(history, period = 14) {
+  const prices = history
+    .map(item => number(item.pClosing))
+    .filter(v => v > 0)
+    .reverse();
+
+  if (prices.length <= period) return 0;
+
+  let gains = 0;
+  let losses = 0;
+
+  for (let i = prices.length - period; i < prices.length; i++) {
+    const difference = prices[i] - prices[i - 1];
+
+    if (difference > 0) gains += difference;
+    else losses += Math.abs(difference);
+  }
+
+  if (losses === 0) return 100;
+
+  const rs = gains / losses;
+  return 100 - (100 / (1 + rs));
+}
+
+// محاسبه MFI
+function calculateMFI(history, period = 14) {
+  const rows = history.slice(0, period + 1).reverse();
+
+  if (rows.length < period + 1) return 0;
+
+  let positive = 0;
+  let negative = 0;
+
+  for (let i = 1; i < rows.length; i++) {
+    const current = rows[i];
+    const previous = rows[i - 1];
+
+    const price = (
+      number(current.pClosing) +
+      number(current.priceMin) +
+      number(current.priceMax)
+    ) / 3;
+
+    const oldPrice = (
+      number(previous.pClosing) +
+      number(previous.priceMin) +
+      number(previous.priceMax)
+    ) / 3;
+
+    const flow = price * number(current.qTotTran5J);
+
+    if (price > oldPrice) positive += flow;
+    else if (price < oldPrice) negative += flow;
+  }
+
+  if (negative === 0) return 100;
+
+  const ratio = positive / negative;
+  return 100 - (100 / (1 + ratio));
+}
+
+// محاسبه قدرت خریدار حقیقی
+function calculateBuyerPower(clientRows) {
+  if (!clientRows.length) return 0;
+
+  const row = clientRows[0];
+
+  const buyVolume = number(row.buy_I_Volume);
+  const sellVolume = number(row.sell_I_Volume);
+  const buyCount = number(row.buy_I_Count);
+  const sellCount = number(row.sell_I_Count);
+
+  if (!buyCount || !sellCount || !sellVolume) return 0;
+
+  const averageBuy = buyVolume / buyCount;
+  const averageSell = sellVolume / sellCount;
+
+  return averageSell ? averageBuy / averageSell : 0;
+}
+
+// محاسبه ورود و خروج پول حقیقی
+function calculateRealMoney(clientRows) {
+  if (!clientRows.length) return 0;
+
+  const row = clientRows[0];
+
+  const buy = number(row.buy_I_Volume);
+  const sell = number(row.sell_I_Volume);
+
+  return buy - sell;
+}
+
+// دریافت اطلاعات کامل یک نماد
+async function loadInstrumentData(instrument) {
+  const results = await Promise.all([
+    getPriceInfo(instrument.code),
+    getDailyHistory(instrument.code, 30),
+    getClientHistory(instrument.code)
+  ]);
+
+  const price = normalizePrice(results[0], instrument);
+  const history = results[1];
+  const clients = results[2];
+
+  const volumes = history.map(item =>
+    number(item.qTotTran5J)
+  );
+
+  return {
+    ...price,
+    history,
+    clients,
+    averageVolume: average(volumes.slice(0, 20)),
+    rsi: calculateRSI(history),
+    mfi: calculateMFI(history),
+    buyerPower: calculateBuyerPower(clients),
+    realMoney: calculateRealMoney(clients)
+  };
+}
+</script>
+```
+
+وقتی این قسمت را هم زیر قسمت اول گذاشتی و ذخیره و کامیت کردی، بگو «قسمت دوم کامیت شد» تا قسمت سوم را بفرستم.
