@@ -81,14 +81,18 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
       <div class="field"><label for="mfiMin">حداقل MFI</label><input id="mfiMin" type="number" value="50" min="0" max="100"></div>
     </div>
     <div class="actions">
-      <button class="btn primary" id="runScan">اجرای اسکن</button>
+      <button class="btn primary" id="runScan">اسکن نماد واردشده</button>
+      <button class="btn primary" id="runMarketScan">اسکن کل بازار</button>
       <button class="btn" id="clearFilters">خاموش کردن فیلترها</button>
       <button class="btn" id="testConnection">بررسی اتصال TSETMC</button>
     </div>
-    <div id="scanMessage" class="message">برای شروع، نماد یا نام شرکت را وارد کن.</div>
-    <p id="scanInfo" class="muted">این نسخه نماد واردشده را بررسی می‌کند. فیلترهای خاموش در نتیجه دخالت ندارند.</p>
+    <div id="scanMessage" class="message">برای اسکن کل بازار، دکمه «اسکن کل بازار» را بزن.</div>
+    <p id="scanInfo" class="muted">فیلترهای خاموش در نتیجه دخالت ندارند. اسکن کل بازار از یک درخواست گروهی دیده‌بان TSETMC استفاده می‌کند.</p>
   </div>
-  <div class="card"><h3>نتایج اسکن</h3><div class="table-wrap"><table>
+  <div class="card"><h3>نتایج اسکن</h3>
+    <div class="field"><label for="resultSearch">جست‌وجو در نتایج بازار</label><input id="resultSearch" placeholder="فیلتر سریع نماد یا نام شرکت"></div>
+    <p id="resultCount" class="muted">هنوز داده‌ای دریافت نشده است.</p>
+    <div class="table-wrap"><table>
     <thead><tr><th>نماد</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>درصد تغییر</th><th>حجم</th><th>RSI</th><th>قدرت خریدار</th></tr></thead>
     <tbody id="scanRows"><tr><td colspan="7">هنوز اسکن انجام نشده است.</td></tr></tbody>
   </table></div></div>
@@ -120,193 +124,211 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
 <footer>بورسید — نسخه آزمایشی</footer>
 <script>
 "use strict";
-const API = "https://cdn.tsetmc.com/api/";
-const $ = id => document.getElementById(id);
-let lastInstrumentData = null;
+const API="https://cdn.tsetmc.com/api/";
+const $=id=>document.getElementById(id);
+let marketRows=[],lastInstrumentData=null;
 
-async function getJSON(url) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-  try {
-    const response = await fetch(url,{method:"GET",signal:controller.signal,cache:"no-store"});
-    if (!response.ok) throw new Error("پاسخ سرور: " + response.status);
+async function getJSON(url){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
+  try{
+    const response=await fetch(url,{method:"GET",signal:controller.signal,cache:"no-store"});
+    if(!response.ok)throw new Error("پاسخ سرور: HTTP "+response.status);
     return await response.json();
-  } finally { clearTimeout(timer); }
+  }finally{clearTimeout(timer);}
 }
-function findArray(data,names) {
-  for (const name of names) if (Array.isArray(data?.[name])) return data[name];
-  for (const value of Object.values(data || {})) if (Array.isArray(value)) return value;
-  return [];
-}
-function findObject(data,names) {
-  for (const name of names) if (data?.[name] && typeof data[name] === "object" && !Array.isArray(data[name])) return data[name];
-  return data || {};
-}
-function num(v) { const n=Number(v); return Number.isFinite(n)?n:0; }
-function fmt(v) { return num(v).toLocaleString("fa-IR"); }
-function esc(v) { return String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function message(id,text) { $(id).textContent=text; }
+function num(v){const n=Number(v);return Number.isFinite(n)?n:0;}
+function fmt(v){return num(v).toLocaleString("fa-IR");}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function msg(id,text){$(id).textContent=text;}
+function arrFrom(data,key){return Array.isArray(data?.[key])?data[key]:[];}
 
-async function searchInstrument(query) {
+function marketWatchUrl(){
+  const q=new URLSearchParams();
+  q.set("market","0");
+  q.set("industrialGroup","");
+  for(let i=0;i<9;i++)q.set(`paperTypes[${i}]`,String(i+1));
+  q.set("showTraded","false");
+  q.set("withBestLimits","false");
+  q.set("hEven","0");
+  q.set("RefID","0");
+  return API+"ClosingPrice/GetMarketWatch?"+q.toString();
+}
+function normalizeMarketItem(x){
+  const instrument=x.instrument||x;
+  const code=x.insCode||instrument.insCode||x.inscode||"";
+  const symbol=x.lva||x.lVal18AFC||instrument.lVal18AFC||x.symbol||"";
+  const name=x.lvc||x.lVal30||instrument.lVal30||x.name||"";
+  const last=num(x.pDrCotVal??x.pl??x.lastPrice);
+  const close=num(x.pClosing??x.pc??x.closingPrice);
+  const yesterday=num(x.py??x.priceYesterday??x.yesterdayPrice);
+  const volume=num(x.qTotTran5J??x.qtc??x.volume);
+  const change=yesterday?((close-yesterday)/yesterday)*100:0;
+  return {code:String(code),symbol:String(symbol),name:String(name),last,closing:close,yesterday,volume,change,
+    industry:String(x.csv??x.sectorName??""),flow:x.flow??instrument.flow??""};
+}
+function marketItemMatchesFilters(d){
+  const tests=[];
+  if($("fVolume").checked)tests.push(false); // average-volume data is not part of the market-watch snapshot
+  if($("fMoneyIn").checked||$("fMoneyOut").checked||$("fPower").checked)tests.push(false); // requires client-type bulk enrichment
+  if($("fAvg").checked)tests.push(false); // requires historical volume
+  if($("fRsi").checked||$("fMfi").checked||$("fMacd").checked)tests.push(false); // requires historical prices
+  return tests.length===0?true:($("logic").value==="or"?tests.some(Boolean):tests.every(Boolean));
+}
+function renderMarketRows(){
+  const term=($("resultSearch").value||"").trim().toLowerCase();
+  let rows=marketRows.filter(x=>!term||x.symbol.toLowerCase().includes(term)||x.name.toLowerCase().includes(term));
+  const industry=$("industry").value;
+  if(industry)rows=rows.filter(x=>x.industry===industry);
+  const enabled=[ "fVolume","fMoneyIn","fMoneyOut","fAvg","fPower","fRsi","fMfi","fMacd" ].some(id=>$(id).checked);
+  if(enabled){
+    $("scanInfo").textContent="فیلترهای پیشرفته (حجم میانگین، پول حقیقی، قدرت خریدار، RSI، MFI و MACD) برای اجرای سراسری به داده تکمیلی نیاز دارند؛ در این مرحله فقط داده دیده‌بان دریافت شده است. فیلترهای فعال هنوز روی کل بازار ارزیابی نشده‌اند.";
+  }
+  $("resultCount").textContent=`تعداد نمادهای دریافت‌شده: ${fmt(marketRows.length)} | نمایش پس از جست‌وجو: ${fmt(rows.length)}`;
+  if(!rows.length){$("scanRows").innerHTML='<tr><td colspan="7">نتیجه‌ای وجود ندارد.</td></tr>';return;}
+  $("scanRows").innerHTML=rows.map(d=>{
+    const cls=d.change>=0?"positive":"negative";
+    return `<tr><td>${esc(d.symbol||"—")}</td><td>${fmt(d.last)}</td><td>${fmt(d.closing)}</td><td class="${cls}">${d.change.toFixed(2)}٪</td><td>${fmt(d.volume)}</td><td>—</td><td>—</td></tr>`;
+  }).join("");
+}
+async function scanWholeMarket(){
+  msg("scanMessage","در حال دریافت فهرست کل بازار از دیده‌بان TSETMC…");
+  $("runMarketScan").disabled=true;
+  try{
+    const raw=await getJSON(marketWatchUrl());
+    const records=arrFrom(raw,"marketwatch");
+    if(!records.length)throw new Error("پاسخ دریافت شد اما فهرست marketwatch خالی بود یا ساختار آن متفاوت است.");
+    marketRows=records.map(normalizeMarketItem).filter(x=>x.symbol||x.code);
+    const industries=[...new Set(marketRows.map(x=>x.industry).filter(Boolean))].sort();
+    const select=$("industry");
+    const previous=select.value;
+    select.innerHTML='<option value="">همه صنایع</option>'+industries.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");
+    if(industries.includes(previous))select.value=previous;
+    renderMarketRows();
+    msg("scanMessage",`اسکن دیده‌بان انجام شد؛ ${fmt(marketRows.length)} نماد دریافت شد. برای محدود کردن نتایج از کادر جست‌وجو استفاده کن.`);
+    $("scanInfo").textContent="این مرحله اطلاعات گروهی دیده‌بان را برای همه نمادهای برگشتی نمایش می‌دهد. ستون‌های RSI، MFI و قدرت خریدار در این مرحله محاسبه نشده‌اند.";
+  }catch(e){
+    msg("scanMessage","دریافت کل بازار ناموفق بود: "+e.message+" — ممکن است دسترسی مستقیم مرورگر به TSETMC محدود شده باشد.");
+  }finally{$("runMarketScan").disabled=false;}
+}
+async function searchInstrument(query){
   const data=await getJSON(API+"Instrument/GetInstrumentSearch/"+encodeURIComponent(query));
-  const rows=findArray(data,["instrumentSearch","instrument"]);
-  return rows.map(x=>({
-    code:x.insCode||x.inscode||x.InsCode,
-    symbol:x.lVal18AFC||x.symbol||x.Symbol||"",
-    name:x.lVal30||x.name||x.Name||"",
-    industry:x.sector||x.sectorName||""
+  return arrFrom(data,"instrumentSearch").map(x=>({
+    code:x.insCode,symbol:x.lVal18AFC||"",name:x.lVal30||"",industry:x.sector||""
   })).filter(x=>x.code);
 }
-async function getPriceInfo(code) {
-  const data=await getJSON(API+"ClosingPrice/GetClosingPriceInfo/"+encodeURIComponent(code));
-  return findObject(data,["closingPriceInfo","closingPrice"]);
+async function loadSingleInstrument(instrument,count=30){
+  const [priceRaw,histRaw,clientRaw]=await Promise.all([
+    getJSON(API+"ClosingPrice/GetClosingPriceInfo/"+encodeURIComponent(instrument.code)),
+    getJSON(API+"ClosingPrice/GetClosingPriceDailyList/"+encodeURIComponent(instrument.code)+"/"+count),
+    getJSON(API+"ClientType/GetClientTypeHistory/"+encodeURIComponent(instrument.code))
+  ]);
+  const price=priceRaw.closingPriceInfo||priceRaw;
+  const history=arrFrom(histRaw,"closingPriceDaily");
+  const clients=arrFrom(clientRaw,"clientType");
+  const last=num(price.pDrCotVal),closing=num(price.pClosing),yesterday=num(price.priceYesterday);
+  const volumes=history.slice(0,20).map(x=>num(x.qTotTran5J));
+  const averageVolume=volumes.length?volumes.reduce((a,b)=>a+b,0)/volumes.length:0;
+  const rsi=calcRSI(history),mfi=calcMFI(history),buyerPower=calcPower(clients);
+  const realMoney=clients.length?num(clients[0].buy_I_Volume)-num(clients[0].sell_I_Volume):0;
+  return {...instrument,last,closing,yesterday,volume:num(price.qTotTran5J),
+    change:yesterday?100*(closing-yesterday)/yesterday:0,history,clients,averageVolume,rsi,mfi,buyerPower,realMoney};
 }
-async function getDailyHistory(code,count) {
-  const data=await getJSON(API+"ClosingPrice/GetClosingPriceDailyList/"+encodeURIComponent(code)+"/"+count);
-  return findArray(data,["closingPriceDaily","closingPriceDailyList"]);
-}
-async function getClientHistory(code) {
-  const data=await getJSON(API+"ClientType/GetClientTypeHistory/"+encodeURIComponent(code));
-  return findArray(data,["clientType","clientTypeHistory"]);
-}
-function calcRSI(history,period=14) {
+function calcRSI(history,period=14){
   const p=history.map(x=>num(x.pClosing)).filter(x=>x>0).reverse();
   if(p.length<=period)return 0;
-  let gains=0,losses=0;
-  for(let i=p.length-period;i<p.length;i++){const d=p[i]-p[i-1];if(d>0)gains+=d;else losses-=d;}
-  if(losses===0)return 100;
-  const rs=(gains/period)/(losses/period);
-  return 100-100/(1+rs);
+  let gain=0,loss=0;
+  for(let i=p.length-period;i<p.length;i++){const d=p[i]-p[i-1];if(d>0)gain+=d;else loss-=d;}
+  if(!loss)return 100;
+  return 100-100/(1+(gain/loss));
 }
-function calcMFI(history,period=14) {
-  const rows=history.slice(0,period+1).reverse();
-  if(rows.length<period+1)return 0;
+function calcMFI(history,period=14){
+  const a=history.slice(0,period+1).reverse();if(a.length<period+1)return 0;
   let pos=0,neg=0;
-  for(let i=1;i<rows.length;i++){
-    const a=rows[i],b=rows[i-1];
-    const typical=(num(a.pClosing)+num(a.priceMin)+num(a.priceMax))/3;
-    const old=(num(b.pClosing)+num(b.priceMin)+num(b.priceMax))/3;
-    const flow=typical*num(a.qTotTran5J);
-    if(typical>old)pos+=flow;else if(typical<old)neg+=flow;
+  for(let i=1;i<a.length;i++){
+    const cur=a[i],prev=a[i-1];
+    const tp=(num(cur.pClosing)+num(cur.priceMin)+num(cur.priceMax))/3;
+    const old=(num(prev.pClosing)+num(prev.priceMin)+num(prev.priceMax))/3;
+    const flow=tp*num(cur.qTotTran5J);
+    if(tp>old)pos+=flow;else if(tp<old)neg+=flow;
   }
-  if(neg===0)return 100;
-  return 100-100/(1+pos/neg);
+  if(!neg)return 100;return 100-100/(1+pos/neg);
 }
-function calcPower(rows) {
-  if(!rows.length)return 0;
-  const x=rows[0],buy=num(x.buy_I_Volume),sell=num(x.sell_I_Volume);
-  const bc=num(x.buy_I_Count),sc=num(x.sell_I_Count);
-  if(!bc||!sc||!sell)return 0;
-  return (buy/bc)/(sell/sc);
+function calcPower(rows){
+  if(!rows.length)return 0;const r=rows[0];
+  const bv=num(r.buy_I_Volume),sv=num(r.sell_I_Volume),bc=num(r.buy_I_Count),sc=num(r.sell_I_Count);
+  return bc&&sc&&sv?(bv/bc)/(sv/sc):0;
 }
-function calcRealMoney(rows) {
-  if(!rows.length)return 0;
-  return num(rows[0].buy_I_Volume)-num(rows[0].sell_I_Volume);
+function macdPositive(history){
+  const p=history.map(x=>num(x.pClosing)).filter(Boolean).reverse();if(p.length<35)return false;
+  function ema(a,n){const k=2/(n+1);let e=a.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<a.length;i++)e=a[i]*k+e*(1-k);return e;}
+  return ema(p,12)>ema(p,26);
 }
-async function loadInstrumentData(instrument,count=30) {
-  const [info,history,clients]=await Promise.all([
-    getPriceInfo(instrument.code),getDailyHistory(instrument.code,count),getClientHistory(instrument.code)
-  ]);
-  const last=num(info.pDrCotVal??info.lastPrice);
-  const closing=num(info.pClosing??info.closingPrice);
-  const yesterday=num(info.priceYesterday??info.yesterdayPrice);
-  const volume=num(info.qTotTran5J??info.volume);
-  const avg=history.length?history.slice(0,20).reduce((s,x)=>s+num(x.qTotTran5J),0)/Math.min(history.length,20):0;
-  return {...instrument,last,closing,yesterday,volume,change:yesterday?100*(closing-yesterday)/yesterday:0,
-    history,clients,averageVolume:avg,rsi:calcRSI(history),mfi:calcMFI(history),
-    buyerPower:calcPower(clients),realMoney:calcRealMoney(clients)};
-}
-function renderRow(d) {
-  const cls=d.change>=0?"positive":"negative";
-  return `<tr><td>${esc(d.symbol)}</td><td>${fmt(d.last)}</td><td>${fmt(d.closing)}</td><td class="${cls}">${d.change.toFixed(2)}٪</td><td>${fmt(d.volume)}</td><td>${d.rsi?d.rsi.toFixed(1):"—"}</td><td>${d.buyerPower?d.buyerPower.toFixed(2):"—"}</td></tr>`;
-}
-function activeFilters(d) {
+function passesSingleFilters(d){
   const tests=[];
-  if($("fVolume").checked) tests.push(d.averageVolume>0 && d.volume>=d.averageVolume*num($("volumeRatio").value));
-  if($("fMoneyIn").checked) tests.push(d.realMoney>=num($("moneyLimit").value));
-  if($("fMoneyOut").checked) tests.push(d.realMoney<=-num($("moneyLimit").value));
-  if($("fAvg").checked) tests.push(d.averageVolume>0 && d.volume>d.averageVolume);
-  if($("fPower").checked) tests.push(d.buyerPower>=num($("powerLimit").value));
-  if($("fRsi").checked) tests.push(d.rsi>=num($("rsiMin").value)&&d.rsi<=num($("rsiMax").value));
-  if($("fMfi").checked) tests.push(d.mfi>=num($("mfiMin").value));
-  if($("fMacd").checked) tests.push(macdPositive(d.history));
+  if($("fVolume").checked)tests.push(d.averageVolume>0&&d.volume>=d.averageVolume*num($("volumeRatio").value));
+  if($("fMoneyIn").checked)tests.push(d.realMoney>=num($("moneyLimit").value));
+  if($("fMoneyOut").checked)tests.push(d.realMoney<=-num($("moneyLimit").value));
+  if($("fAvg").checked)tests.push(d.averageVolume>0&&d.volume>d.averageVolume);
+  if($("fPower").checked)tests.push(d.buyerPower>=num($("powerLimit").value));
+  if($("fRsi").checked)tests.push(d.rsi>=num($("rsiMin").value)&&d.rsi<=num($("rsiMax").value));
+  if($("fMfi").checked)tests.push(d.mfi>=num($("mfiMin").value));
+  if($("fMacd").checked)tests.push(macdPositive(d.history));
   if(!tests.length)return true;
   return $("logic").value==="or"?tests.some(Boolean):tests.every(Boolean);
 }
-function macdPositive(history) {
-  const p=history.map(x=>num(x.pClosing)).filter(x=>x>0).reverse();
-  if(p.length<35)return false;
-  const ema=(arr,period)=>{const k=2/(period+1);let e=arr.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<arr.length;i++)e=arr[i]*k+e*(1-k);return e;};
-  const fast=ema(p,12),slow=ema(p,26);
-  return fast>slow;
+function renderSingle(d){
+  const cls=d.change>=0?"positive":"negative";
+  return `<tr><td>${esc(d.symbol)}</td><td>${fmt(d.last)}</td><td>${fmt(d.closing)}</td><td class="${cls}">${d.change.toFixed(2)}٪</td><td>${fmt(d.volume)}</td><td>${d.rsi.toFixed(1)}</td><td>${d.buyerPower.toFixed(2)}</td></tr>`;
 }
-async function runFor(query,targetMessage,targetRows) {
-  if(!query.trim())throw new Error("ابتدا نام یا نماد را وارد کن.");
-  message(targetMessage,"در حال جست‌وجوی نماد و دریافت اطلاعات از TSETMC…");
-  const matches=await searchInstrument(query.trim());
-  if(!matches.length)throw new Error("نمادی پیدا نشد. نام یا نماد را بررسی کن.");
-  const data=await loadInstrumentData(matches[0],30);
-  lastInstrumentData=data;
-  if(targetRows) {
-    if(!activeFilters(data)) {
-      $(targetRows).innerHTML='<tr><td colspan="7">نماد پیدا شد، اما شرایط فیلترهای فعال را ندارد.</td></tr>';
-    } else $(targetRows).innerHTML=renderRow(data);
-  }
-  return data;
-}
+$("runMarketScan").addEventListener("click",scanWholeMarket);
+$("resultSearch").addEventListener("input",renderMarketRows);
+$("industry").addEventListener("change",renderMarketRows);
 $("runScan").addEventListener("click",async()=>{
-  try {
-    const d=await runFor($("scanQuery").value,"scanMessage","scanRows");
-    message("scanMessage","دریافت اطلاعات انجام شد: "+d.symbol+" — "+d.name);
-    $("scanInfo").textContent="نتیجه بر اساس اطلاعات دریافت‌شده برای همین نماد است؛ اسکن همه نمادهای بازار در این نسخه فعال نیست.";
-  } catch(e) {message("scanMessage","خطا: "+e.message);}
+  const q=$("scanQuery").value.trim();if(!q){msg("scanMessage","برای اسکن نماد واردشده، ابتدا نماد را بنویس؛ یا از دکمه اسکن کل بازار استفاده کن.");return;}
+  try{
+    msg("scanMessage","در حال دریافت اطلاعات نماد…");
+    const found=await searchInstrument(q);if(!found.length)throw new Error("نمادی پیدا نشد.");
+    const d=await loadSingleInstrument(found[0],30);lastInstrumentData=d;
+    $("scanRows").innerHTML=passesSingleFilters(d)?renderSingle(d):'<tr><td colspan="7">نماد پیدا شد اما شرایط فیلترهای فعال را ندارد.</td></tr>';
+    $("resultCount").textContent="نتیجه اسکن یک نماد";
+    msg("scanMessage","اطلاعات "+d.symbol+" دریافت شد.");
+  }catch(e){msg("scanMessage","خطا: "+e.message);}
 });
 $("testConnection").addEventListener("click",async()=>{
-  message("scanMessage","در حال آزمایش اتصال مستقیم به TSETMC…");
-  try {const x=await searchInstrument("فولاد");message("scanMessage","اتصال برقرار شد. تعداد نتیجه‌های جست‌وجوی نمونه: "+x.length);}
-  catch(e){message("scanMessage","اتصال ناموفق بود: "+e.message+" — ممکن است شبکه یا مرورگر دسترسی مستقیم را مسدود کرده باشد.");}
+  msg("scanMessage","در حال آزمایش اتصال مستقیم…");
+  try{const data=await getJSON(marketWatchUrl());const rows=arrFrom(data,"marketwatch");msg("scanMessage",`اتصال برقرار شد؛ ${fmt(rows.length)} رکورد دیده‌بان دریافت شد.`);}
+  catch(e){msg("scanMessage","اتصال ناموفق بود: "+e.message);}
 });
 $("clearFilters").addEventListener("click",()=>{
   document.querySelectorAll('#scanner input[type="checkbox"]').forEach(x=>x.checked=false);
-  message("scanMessage","همه فیلترها خاموش شدند.");
+  msg("scanMessage","همه فیلترها خاموش شدند.");
+  if(marketRows.length)renderMarketRows();
 });
 $("loadSymbol").addEventListener("click",async()=>{
-  try {
-    const d=await runFor($("symbolQuery").value,"analysisMessage",null);
-    const money=d.realMoney;
-    $("symbolResult").innerHTML=`
-      <div class="statgrid">
-        <div class="stat">نماد<b>${esc(d.symbol)}</b></div>
-        <div class="stat">آخرین قیمت<b>${fmt(d.last)}</b></div>
-        <div class="stat">قیمت پایانی<b>${fmt(d.closing)}</b></div>
-        <div class="stat">تغییر روزانه<b class="${d.change>=0?"positive":"negative"}">${d.change.toFixed(2)}٪</b></div>
-        <div class="stat">حجم معاملات<b>${fmt(d.volume)}</b></div>
-        <div class="stat">میانگین حجم ۲۰ روز<b>${fmt(d.averageVolume)}</b></div>
-        <div class="stat">RSI<b>${d.rsi.toFixed(2)}</b></div>
-        <div class="stat">MFI<b>${d.mfi.toFixed(2)}</b></div>
-        <div class="stat">قدرت خریدار حقیقی<b>${d.buyerPower.toFixed(2)}</b></div>
-        <div class="stat">خالص حجم حقیقی<b>${fmt(money)}</b></div>
-      </div>
-      <h3>سابقه قیمت</h3>
-      <div class="table-wrap"><table><thead><tr><th>قیمت پایانی</th><th>حجم</th><th>کمترین</th><th>بیشترین</th></tr></thead><tbody>
-      ${d.history.slice(0,Number($("historyCount").value)).map(x=>`<tr><td>${fmt(x.pClosing)}</td><td>${fmt(x.qTotTran5J)}</td><td>${fmt(x.priceMin)}</td><td>${fmt(x.priceMax)}</td></tr>`).join("")}
-      </tbody></table></div>
-      <p class="muted">RSI و MFI بر اساس سابقه دریافتی محاسبه شده‌اند. این خروجی توصیه خرید یا فروش نیست.</p>`;
-    message("analysisMessage","اطلاعات "+d.symbol+" دریافت شد.");
-  } catch(e){message("analysisMessage","خطا: "+e.message);$("symbolResult").innerHTML="";}
+  try{
+    const q=$("symbolQuery").value.trim();if(!q)throw new Error("نام نماد را وارد کن.");
+    msg("analysisMessage","در حال دریافت و تحلیل نماد…");
+    const found=await searchInstrument(q);if(!found.length)throw new Error("نمادی پیدا نشد.");
+    const d=await loadSingleInstrument(found[0],Number($("historyCount").value));
+    $("symbolResult").innerHTML=`<div class="statgrid">
+      <div class="stat">نماد<b>${esc(d.symbol)}</b></div><div class="stat">آخرین قیمت<b>${fmt(d.last)}</b></div>
+      <div class="stat">قیمت پایانی<b>${fmt(d.closing)}</b></div><div class="stat">تغییر روزانه<b class="${d.change>=0?"positive":"negative"}">${d.change.toFixed(2)}٪</b></div>
+      <div class="stat">حجم معاملات<b>${fmt(d.volume)}</b></div><div class="stat">میانگین حجم ۲۰ روز<b>${fmt(d.averageVolume)}</b></div>
+      <div class="stat">RSI<b>${d.rsi.toFixed(2)}</b></div><div class="stat">MFI<b>${d.mfi.toFixed(2)}</b></div>
+      <div class="stat">قدرت خریدار حقیقی<b>${d.buyerPower.toFixed(2)}</b></div><div class="stat">خالص حجم حقیقی<b>${fmt(d.realMoney)}</b></div></div>
+      <h3>سابقه قیمت</h3><div class="table-wrap"><table><thead><tr><th>قیمت پایانی</th><th>حجم</th><th>کمترین</th><th>بیشترین</th></tr></thead><tbody>
+      ${d.history.map(x=>`<tr><td>${fmt(x.pClosing)}</td><td>${fmt(x.qTotTran5J)}</td><td>${fmt(x.priceMin)}</td><td>${fmt(x.priceMax)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="muted">این محاسبات بر اساس داده‌های دریافتی است و توصیه خرید یا فروش نیست.</p>`;
+    msg("analysisMessage","اطلاعات "+d.symbol+" دریافت شد.");
+  }catch(e){msg("analysisMessage","خطا: "+e.message);$("symbolResult").innerHTML="";}
 });
-$("loadMarket").addEventListener("click",async()=>{
-  try {const x=await searchInstrument("فولاد");message("marketMessage","اتصال برقرار شد؛ جست‌وجوی آزمایشی "+x.length+" نتیجه برگرداند. شاخص‌های بازار در این نسخه ارائه نمی‌شوند.");}
-  catch(e){message("marketMessage","اتصال ناموفق بود: "+e.message);}
-});
-document.querySelectorAll("nav button").forEach(button=>{
-  button.addEventListener("click",()=>{
-    document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
-    document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
-    button.classList.add("active");
-    $(button.dataset.page).classList.add("active");
-  });
-});
+$("loadMarket").addEventListener("click",scanWholeMarket);
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+  document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");$(b.dataset.page).classList.add("active");
+}));
 </script>
 </body>
 </html>
