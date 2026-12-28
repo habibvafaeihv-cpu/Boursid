@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fff"><title>بورسید | موتور اسکن و تحلیل</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
+:root{--green:#078b62;--ink:#172033;--muted:#758096;--line:#e7ebf1;--soft:#f7f9fc}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font:14px Vazirmatn,Tahoma,sans-serif}
+main{max-width:1100px;margin:auto;padding:20px}.head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:10px 0 18px;gap:12px}.brand{font-size:23px;font-weight:800;color:var(--green)}.sub{color:var(--muted);font-size:12px}
+nav{display:flex;gap:8px;overflow:auto;padding:14px 0}nav button,.btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 14px;font:inherit;white-space:nowrap}nav button.active,.primary{background:var(--green);color:#fff;border-color:var(--green)}
+h1{font-size:22px;margin:18px 0 4px}h2{font-size:16px;margin:0 0 12px}.card{border:1px solid var(--line);border-radius:14px;padding:17px;margin:14px 0;box-shadow:0 5px 20px #1a2a4610}
+.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.filter{border:1px solid var(--line);border-radius:10px;padding:11px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.switch{border:0;border-radius:20px;width:40px;height:23px;background:#dfe4eb;position:relative}.switch:after{content:"";position:absolute;width:17px;height:17px;border-radius:50%;background:white;right:3px;top:3px}.switch.on{background:var(--green)}.switch.on:after{right:20px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}input,select{border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit;min-width:0}input[type=number]{width:90px}
+.status{background:var(--soft);border-radius:9px;padding:12px;line-height:2;color:var(--muted);font-size:12px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.metric{border:1px solid var(--line);border-radius:10px;padding:12px}.metric b{display:block;font-size:18px;margin-top:5px}
+@media(max-width:600px){main{padding:14px}.filters{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}.head{align-items:flex-start;flex-direction:column}}
+</style></head>
+<body><main>
+<header class="head"><div><div class="brand">↗ بورسید</div><div class="sub">موتور محاسباتی اسکن و تحلیل بازار سرمایه</div></div><div class="sub">نسخه ۲ · رابط فارسی</div></header>
+<nav><button class="active">اسکن بازار</button><button onclick="document.getElementById('technical').scrollIntoView()">محاسبات تکنیکال</button><button onclick="document.getElementById('connection').scrollIntoView()">وضعیت اتصال</button></nav>
+<h1>اسکن بازار</h1><div class="sub">هر فیلتر مستقل است و در شروع خاموش می‌ماند.</div>
+<section class="card"><h2>فیلترها</h2><div class="filters" id="filters">
+<div class="filter">صنعت <button class="switch" data-key="industry"></button></div>
+<div class="filter">حجم مشکوک <button class="switch" data-key="suspicious"></button></div>
+<div class="filter">ورود پول هوشمند <button class="switch" data-key="smartMoney"></button></div>
+<div class="filter">ورود پول حقیقی <button class="switch" data-key="realIn"></button></div>
+<div class="filter">خروج پول حقیقی <button class="switch" data-key="realOut"></button></div>
+<div class="filter">نسبت حجم به میانگین ۲۰ روزه <button class="switch" data-key="volume"></button></div>
+<div class="filter">قدرت خریدار به فروشنده <button class="switch" data-key="power"></button></div>
+<div class="filter">MACD مثبت <button class="switch" data-key="macd"></button></div>
+<div class="filter">RSI <button class="switch" data-key="rsi"></button></div>
+<div class="filter">MFI <button class="switch" data-key="mfi"></button></div>
+</div><div class="controls"><select id="industry" disabled><option value="">همه صنایع</option><option>فلزات اساسی</option><option>بانک‌ها</option><option>خودرو</option><option>محصولات شیمیایی</option></select><button class="btn primary" id="run">اجرای فیلترها</button><button class="btn" id="reset">خاموش‌کردن همه</button></div>
+<p class="status" id="scanStatus">هنوز داده بازار به این نسخه متصل نشده است. نتایج ساختگی نمایش داده نمی‌شود.</p></section>
+<section class="card" id="technical"><h2>موتور محاسبات تکنیکال</h2><div class="grid"><div class="metric">RSI ۱۴<b id="rsi">—</b></div><div class="metric">MACD<b id="macd">—</b></div><div class="metric">MFI ۱۴<b id="mfi">—</b></div><div class="metric">میانگین حجم ۲۰روزه<b id="volavg">—</b></div><div class="metric">نسبت حجم<b id="volratio">—</b></div><div class="metric">SMA ۲۰<b id="sma">—</b></div></div><p class="status">توابع محاسبه در app.js آماده‌اند و برای محاسبه واقعی به تاریخچه معتبر قیمت، سقف، کف و حجم نیاز دارند.</p></section>
+<section class="card" id="connection"><h2>وضعیت اتصال منابع</h2><p class="status">TSETMC: اتصال مستقیم مرورگر هنوز تأیید نشده است.<br>کدال: دریافت و تبدیل گزارش‌ها هنوز پیاده‌سازی نشده است.<br>میزبانی: GitHub Pages فقط فایل استاتیک ارائه می‌کند.</p></section>
+</main><script src="app.js"></script><script>
+const states={};document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>{b.classList.toggle('on');states[b.dataset.key]=b.classList.contains('on');if(b.dataset.key==='industry')document.getElementById('industry').disabled=!states.industry;}));
+document.getElementById('reset').onclick=()=>{document.querySelectorAll('.switch').forEach(b=>b.classList.remove('on'));Object.keys(states).forEach(k=>states[k]=false);document.getElementById('industry').disabled=true;document.getElementById('scanStatus').textContent='تمام فیلترها خاموش شدند.';};
+document.getElementById('run').onclick=()=>{document.getElementById('scanStatus').textContent='فیلترها انتخاب شدند؛ اما تا اتصال داده معتبر، نتیجه اسکن بازار قابل محاسبه نیست.';};
+</script></body></html>
