@@ -149,35 +149,49 @@ function readVal(v){
   if(v&&typeof v==="object"&&"value" in v)return v.value;
   return v;
 }
-function toNum(v){const n=Number(readVal(v));return Number.isFinite(n)?n:0;}
+function pick(obj,names){
+  for(const name of names){
+    if(obj && obj[name]!==undefined && obj[name]!==null) return readVal(obj[name]);
+  }
+  return "";
+}
+function toNum(v){
+  const n=Number(readVal(v));
+  return Number.isFinite(n)?n:0;
+}
 function toPersianDate(raw){
   if(raw===undefined||raw===null||raw==="")return "—";
-  const s=String(raw).replace(/\D/g,"");
+  const s=String(readVal(raw)).replace(/\D/g,"");
   if(s.length===8)return s.slice(0,4)+"/"+s.slice(4,6)+"/"+s.slice(6,8);
   return String(raw);
 }
 function normalizeCashItem(x,marketDate){
-  const last=toNum(x.lastPrice),close=toNum(x.closingPrice);
-  const lastPct=toNum(x.lastPricePercent??x.lastPriceChangePercent);
-  const closePct=toNum(x.closingPricePercent??x.closingPriceChangePercent);
-  const industry=readVal(x.industryname??x.industryName??x.industry);
+  const last=toNum(pick(x,["lastPrice","lastprice"]));
+  const close=toNum(pick(x,["closingPrice","closingprice"]));
+  const lastPct=toNum(pick(x,["lastPricePercent","lastpricepercent"]));
+  const closePct=toNum(pick(x,["closingPricePercent","closingpricepercent"]));
+  const industryCode=pick(x,["industryid","industryId"]);
+  const industryName=pick(x,["industryname","industryName"]);
   return {
-    code:String(x.instrumentId??x.instrumentid??""),
-    symbol:String(x.instrumentName??x.instrument_Name??x.symbol??"").trim(),
-    name:String(x.companyNamePersian??x.companynamepersian??x.companyName??"").trim(),
+    code:String(pick(x,["instrumentId","instrumentid"])||""),
+    symbol:String(pick(x,["instrumentName","instrument_Name","symbol"])||"").trim(),
+    name:String(pick(x,["companyNamePersian","companynamepersian","companyName"])||"").trim(),
     last,closing:close,change:lastPct||closePct,
-    volume:toNum(x.tradeVolume??x.tradevolume),
-    value:toNum(x.tradeValue??x.tradevalue),
-    trades:toNum(x.tradeCount??x.tradecount),
-    date:toPersianDate(x.devenrlc??x.marketDate??marketDate),
-    industryCode:String(x.industryid??x.industryId??""),
-    industry:String(industry??"نامشخص"),
-    market:String(x.marketname??x.marketName??"")
+    volume:toNum(pick(x,["tradeVolume","tradevolume"])),
+    value:toNum(pick(x,["tradeValue","tradevalue"])),
+    trades:toNum(pick(x,["tradeCount","tradecount"])),
+    date:toPersianDate(pick(x,["devenrlc","marketDate","marketdate","date"])||marketDate),
+    industryCode:String(industryCode||""),
+    industry:String(industryName||"نامشخص"),
+    market:String(pick(x,["marketname","marketName"])||"")
   };
 }
 async function getCashMarket(){
   const raw=await getJSON(gatewayUrl("MarketWatch/MarketWatchCash/fa"));
-  const items=Array.isArray(raw)?raw:(Array.isArray(raw.Items)?raw.Items:(Array.isArray(raw.items)?raw.items:[]));
+  const items=Array.isArray(raw)?raw:
+    (Array.isArray(raw.Items)?raw.Items:
+    (Array.isArray(raw.items)?raw.items:
+    (Array.isArray(raw.data)?raw.data:[])));
   if(!items.length)throw new Error("دیده‌بان سهام نقدی خالی برگشت؛ ساختار پاسخ درگاه تغییر کرده یا دسترسی مسدود است.");
   return items;
 }
@@ -186,15 +200,15 @@ async function getMarketDate(){
     const raw=await getJSON("https://webgw.tse.ir/api/v1/PublicData/MarketDate/fa");
     const rows=Array.isArray(raw)?raw:(raw.Items||raw.items||[]);
     const row=rows.find(x=>Number(x.stockTypeId)===20)||rows[0];
-    return row?.marketDate??row?.date??row?.deven??row?.marketdate??"";
+    return pick(row,["marketDate","marketdate","date","deven","devenrlc"])||"";
   }catch(_){return "";}
 }
 function fillIndustryOptionsFromCash(rows){
   const select=$("industry"),old=select.value;
   const map=new Map();
   rows.forEach(x=>{
-    const code=String(x.industryid??x.industryId??x.industryname??x.industryName??"");
-    const name=String(x.industryname??x.industryName??x.industry??"").trim();
+    const code=String(pick(x,["industryid","industryId"])||pick(x,["industryname","industryName"])||"");
+    const name=String(pick(x,["industryname","industryName","industry"])||"").trim();
     if(code&&name)map.set(code,name);
   });
   const list=[...map.entries()].sort((a,b)=>a[1].localeCompare(b[1],"fa"));
