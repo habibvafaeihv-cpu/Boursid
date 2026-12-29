@@ -126,6 +126,7 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
 "use strict";
 const API="https://cdn.tsetmc.com/api/";
 const TSE_GATEWAY="https://webgw.tse.ir/InstrumentProvider/api/v1/";
+const PROXY="https://api.allorigins.win/raw?url=";
 const $=id=>document.getElementById(id);
 let marketRows=[],lastInstrumentData=null;
 
@@ -160,13 +161,16 @@ function faNorm(s){
 function msg(id,text){$(id).textContent=text;}
 function arrFrom(data,key){return Array.isArray(data&&data[key])?data[key]:[];}
 
-async function getJSON(url,timeoutMs=20000){
+async function getJSON(url,timeoutMs=25000,useProxy=true){
+  const target=useProxy?PROXY+encodeURIComponent(url):url;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),timeoutMs);
   try{
-    const response=await fetch(url,{method:"GET",signal:controller.signal,cache:"no-store"});
+    const response=await fetch(target,{method:"GET",signal:controller.signal,cache:"no-store"});
     if(!response.ok)throw new Error("پاسخ سرور: HTTP "+response.status);
-    return await response.json();
+    const text=await response.text();
+    try{return JSON.parse(text);}
+    catch(_){throw new Error("پاسخ JSON نبود: "+text.slice(0,120));}
   }finally{clearTimeout(timer);}
 }
 
@@ -208,7 +212,7 @@ function normalizeCashItem(x,marketDate){
   };
 }
 async function getCashMarket(){
-  const raw=await getJSON(gatewayUrl("MarketWatch/MarketWatchCash/fa"),35000);
+  const raw=await getJSON(gatewayUrl("MarketWatch/MarketWatchCash/fa"),40000);
   let items=[];
   if(Array.isArray(raw))items=raw;
   else if(Array.isArray(raw&&raw.Items))items=raw.Items;
@@ -219,7 +223,7 @@ async function getCashMarket(){
 }
 async function getMarketDate(){
   try{
-    const raw=await getJSON("https://webgw.tse.ir/api/v1/PublicData/MarketDate/fa",10000);
+    const raw=await getJSON("https://webgw.tse.ir/api/v1/PublicData/MarketDate/fa",15000);
     let rows=[];
     if(Array.isArray(raw))rows=raw;
     else if(Array.isArray(raw&&raw.Items))rows=raw.Items;
@@ -318,7 +322,6 @@ async function loadSingleInstrument(instrument,count){
   const rsi=calcRSI(history);
   const mfi=calcMFI(history);
   const buyerPower=calcPower(clients);
-  // clients[0] جدیدترین روز است
   const realMoney=clients.length?num(clients[0].buy_I_Volume)-num(clients[0].sell_I_Volume):0;
   return {
     ...instrument,
