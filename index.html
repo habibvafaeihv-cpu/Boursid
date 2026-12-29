@@ -87,7 +87,7 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
       <button class="btn" id="testConnection">بررسی اتصال TSETMC</button>
     </div>
     <div id="scanMessage" class="message">برای اسکن کل بازار، دکمه «اسکن کل بازار» را بزن.</div>
-    <p id="scanInfo" class="muted">فیلترها فقط در اسکن نماد تکی اعمال می‌شوند. اسکن کل بازار از دیده‌بان سهام نقدی TSETMC استفاده می‌کند و فیلترهای تاریخی/حقیقی روی آن اعمال نمی‌شود.</p>
+    <p id="scanInfo" class="muted">فیلترها فقط در اسکن نماد تکی اعمال می‌شوند. اسکن کل بازار از دیده‌بان سهام نقدی TSETMC استفاده می‌کند.</p>
   </div>
   <div class="card"><h3>نتایج اسکن</h3>
     <div class="field"><label for="resultSearch">جست‌وجو در نتایج بازار</label><input id="resultSearch" placeholder="فیلتر سریع نماد یا نام شرکت"></div>
@@ -111,14 +111,14 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
 <section id="market" class="page">
   <h2>وضعیت بازار</h2>
   <div class="card">
-    <p class="muted">در این نسخه، دریافت اطلاعات بازار از مسیر دیده‌بان سهام نقدی انجام می‌شود؛ شاخص‌های کل بازار هنوز به این صفحه متصل نشده‌اند.</p>
+    <p class="muted">دریافت دیده‌بان سهام نقدی.</p>
     <button class="btn primary" id="loadMarket">دریافت دیده‌بان بازار</button>
     <div id="marketMessage" class="message">برای دریافت دیده‌بان بازار دکمه را بزن.</div>
   </div>
 </section>
 <section id="about" class="page">
   <h2>درباره بورسید</h2>
-  <div class="card"><p>بورسید بستری برای مشاهده اطلاعات، اسکن نمادها و بررسی تکنیکال و بنیادی بازار بورس تهران و فرابورس است.</p><p class="muted">این نسخه آزمایشی است. اطلاعات بنیادی کدال و شاخص‌های کامل بازار هنوز پیاده‌سازی نشده‌اند.</p></div>
+  <div class="card"><p>بورسید بستری برای مشاهده اطلاعات، اسکن نمادها و بررسی تکنیکال و بنیادی بازار بورس تهران و فرابورس است.</p><p class="muted">این نسخه آزمایشی است.</p></div>
 </section>
 </main>
 <footer>بورسید — نسخه آزمایشی</footer>
@@ -126,55 +126,58 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
 "use strict";
 const API="https://cdn.tsetmc.com/api/";
 const TSE_GATEWAY="https://webgw.tse.ir/InstrumentProvider/api/v1/";
-const PROXY="https://api.allorigins.win/raw?url=";
+const PROXIES=[
+  u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u),
+  u=>"https://corsproxy.io/?"+encodeURIComponent(u),
+  u=>"https://cors.eu.org/"+u,
+  u=>"https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(u)
+];
 const $=id=>document.getElementById(id);
 let marketRows=[],lastInstrumentData=null;
 
-/* ---------- helpers ---------- */
-function readVal(v){
-  if(v&&typeof v==="object"&&"value" in v)return v.value;
-  return v;
-}
-function num(v){
-  const n=Number(readVal(v));
-  return Number.isFinite(n)?n:0;
-}
-function toNum(v){return num(v);}
+function readVal(v){if(v&&typeof v==="object"&&"value" in v)return v.value;return v;}
+function num(v){const n=Number(readVal(v));return Number.isFinite(n)?n:0;}
 function fmt(v){return num(v).toLocaleString("fa-IR");}
-function fmtPct(v){
-  const n=Number(v);
-  return Number.isFinite(n)?n.toFixed(2)+"٪":"—";
-}
-function esc(v){
-  return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
+function fmtPct(v){const n=Number(v);return Number.isFinite(n)?n.toFixed(2)+"٪":"—";}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function faNorm(s){
   return String(s||"")
-    .replace(/[يى]/g,"ی")
-    .replace(/ك/g,"ک")
+    .replace(/[يى]/g,"ی").replace(/ك/g,"ک")
     .replace(/[\u200c\u200f\u200e]/g,"")
     .replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
     .replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
-    .toLowerCase()
-    .trim();
+    .toLowerCase().trim();
 }
 function msg(id,text){$(id).textContent=text;}
 function arrFrom(data,key){return Array.isArray(data&&data[key])?data[key]:[];}
 
-async function getJSON(url,timeoutMs=25000,useProxy=true){
-  const target=useProxy?PROXY+encodeURIComponent(url):url;
+async function fetchOnce(url,timeoutMs){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),timeoutMs);
   try{
-    const response=await fetch(target,{method:"GET",signal:controller.signal,cache:"no-store"});
-    if(!response.ok)throw new Error("پاسخ سرور: HTTP "+response.status);
-    const text=await response.text();
+    const res=await fetch(url,{method:"GET",signal:controller.signal,cache:"no-store"});
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    const text=await res.text();
     try{return JSON.parse(text);}
-    catch(_){throw new Error("پاسخ JSON نبود: "+text.slice(0,120));}
+    catch(_){throw new Error("پاسخ JSON نبود");}
   }finally{clearTimeout(timer);}
 }
 
-/* ---------- TSE gateway (market watch) ---------- */
+async function getJSON(url,timeoutMs=25000){
+  // ابتدا مستقیم تلاش کن (شاید CORS اجازه بدهد)
+  try{return await fetchOnce(url,timeoutMs);}
+  catch(_){}
+  // سپس پراکسی‌ها را به ترتیب امتحان کن
+  let lastErr=null;
+  for(const makeProxy of PROXIES){
+    try{
+      return await fetchOnce(makeProxy(url),timeoutMs);
+    }catch(e){lastErr=e;}
+  }
+  throw new Error(lastErr?lastErr.message:"همه پراکسی‌ها ناموفق بودند");
+}
+
+/* ---------- TSE gateway ---------- */
 function gatewayUrl(path){return TSE_GATEWAY+path;}
 function pick(obj,names){
   if(!obj)return "";
@@ -212,30 +215,26 @@ function normalizeCashItem(x,marketDate){
   };
 }
 async function getCashMarket(){
-  const raw=await getJSON(gatewayUrl("MarketWatch/MarketWatchCash/fa"),40000);
+  const raw=await getJSON(gatewayUrl("MarketWatch/MarketWatchCash/fa"),45000);
   let items=[];
   if(Array.isArray(raw))items=raw;
   else if(Array.isArray(raw&&raw.Items))items=raw.Items;
   else if(Array.isArray(raw&&raw.items))items=raw.items;
   else if(Array.isArray(raw&&raw.data))items=raw.data;
-  if(!items.length)throw new Error("دیده‌بان سهام نقدی خالی برگشت؛ ساختار پاسخ درگاه تغییر کرده یا دسترسی مسدود است.");
+  if(!items.length)throw new Error("دیده‌بان خالی برگشت");
   return items;
 }
 async function getMarketDate(){
   try{
     const raw=await getJSON("https://webgw.tse.ir/api/v1/PublicData/MarketDate/fa",15000);
-    let rows=[];
-    if(Array.isArray(raw))rows=raw;
-    else if(Array.isArray(raw&&raw.Items))rows=raw.Items;
-    else if(Array.isArray(raw&&raw.items))rows=raw.items;
+    let rows=Array.isArray(raw)?raw:(raw&&raw.Items)||(raw&&raw.items)||[];
     if(!rows.length)return "";
     const row=rows.find(x=>Number(readVal(x.stockTypeId))===20)||rows[0];
     return pick(row,["marketDate","marketdate","date","deven","devenrlc"])||"";
   }catch(_){return "";}
 }
 function fillIndustryOptionsFromCash(raw){
-  const select=$("industry"),old=select.value;
-  const map=new Map();
+  const select=$("industry"),old=select.value,map=new Map();
   raw.forEach(x=>{
     const code=String(pick(x,["industryid","industryId"])||"");
     const name=String(pick(x,["industryname","industryName","industry"])||"").trim();
@@ -243,7 +242,7 @@ function fillIndustryOptionsFromCash(raw){
   });
   const list=[...map.entries()].sort((a,b)=>a[1].localeCompare(b[1],"fa"));
   select.innerHTML='<option value="">همه صنایع</option>'+
-    list.map(([code,name])=>`<option value="${esc(code)}">${esc(name)}</option>`).join("");
+    list.map(([c,n])=>`<option value="${esc(c)}">${esc(n)}</option>`).join("");
   if(map.has(old))select.value=old;
 }
 function renderMarketRows(){
@@ -251,57 +250,37 @@ function renderMarketRows(){
   let rows=marketRows.filter(x=>!term||faNorm(x.symbol).includes(term)||faNorm(x.name).includes(term));
   const industry=$("industry").value;
   if(industry)rows=rows.filter(x=>x.industryCode===industry);
-  $("resultCount").textContent=
-    `تعداد سهام نقدی بورس و فرابورس: ${fmt(marketRows.length)} | نتیجه قابل نمایش: ${fmt(rows.length)}`;
-  if(!rows.length){
-    $("scanRows").innerHTML='<tr><td colspan="7">نتیجه‌ای وجود ندارد.</td></tr>';
-    return;
-  }
+  $("resultCount").textContent=`تعداد کل: ${fmt(marketRows.length)} | نتیجه: ${fmt(rows.length)}`;
+  if(!rows.length){$("scanRows").innerHTML='<tr><td colspan="7">نتیجه‌ای وجود ندارد.</td></tr>';return;}
   $("scanRows").innerHTML=rows.map(d=>{
     const cls=d.change>=0?"positive":"negative";
-    return `<tr>
-      <td>${esc(d.date)}</td>
-      <td>${esc(d.symbol)}</td>
-      <td>${esc(d.name)}</td>
-      <td>${fmt(d.last)}</td>
-      <td>${fmt(d.closing)}</td>
-      <td class="${cls}">${fmtPct(d.change)}</td>
-      <td>${fmt(d.volume)}</td>
-    </tr>`;
+    return `<tr><td>${esc(d.date)}</td><td>${esc(d.symbol)}</td><td>${esc(d.name)}</td>
+      <td>${fmt(d.last)}</td><td>${fmt(d.closing)}</td>
+      <td class="${cls}">${fmtPct(d.change)}</td><td>${fmt(d.volume)}</td></tr>`;
   }).join("");
 }
 async function scanWholeMarket(){
-  msg("scanMessage","در حال دریافت دیده‌بان اختصاصی سهام نقدی بورس و فرابورس…");
-  $("runMarketScan").disabled=true;
-  $("loadMarket").disabled=true;
+  msg("scanMessage","در حال دریافت دیده‌بان…");
+  $("runMarketScan").disabled=true;$("loadMarket").disabled=true;
   try{
     const [raw,marketDate]=await Promise.all([getCashMarket(),getMarketDate()]);
     marketRows=raw.map(x=>normalizeCashItem(x,marketDate)).filter(x=>x.code&&x.symbol);
-    if(!marketRows.length)throw new Error("هیچ نماد سهامی از دیده‌بان دریافت نشد.");
+    if(!marketRows.length)throw new Error("نمادی دریافت نشد");
     fillIndustryOptionsFromCash(raw);
     renderMarketRows();
-    msg("scanMessage",
-      `دریافت انجام شد: ${fmt(marketRows.length)} نماد از دیده‌بان سهام نقدی بورس و فرابورس. `+
-      `اوراق مرابحه، بدهی، صندوق و اختیار معامله از این مسیر وارد نمی‌شوند.`);
-    msg("marketMessage",
-      `دیده‌بان دریافت شد: ${fmt(marketRows.length)} نماد. برای مشاهده به تب «اسکنر» برو.`);
+    msg("scanMessage",`دریافت شد: ${fmt(marketRows.length)} نماد`);
+    msg("marketMessage",`دیده‌بان دریافت شد: ${fmt(marketRows.length)} نماد`);
   }catch(e){
-    msg("scanMessage","خطا در دریافت سهام کل بازار: "+e.message);
+    msg("scanMessage","خطا: "+e.message);
     msg("marketMessage","خطا: "+e.message);
-  }finally{
-    $("runMarketScan").disabled=false;
-    $("loadMarket").disabled=false;
-  }
+  }finally{$("runMarketScan").disabled=false;$("loadMarket").disabled=false;}
 }
 
-/* ---------- TSETMC instrument ---------- */
+/* ---------- instrument ---------- */
 async function searchInstrument(query){
   const data=await getJSON(API+"Instrument/GetInstrumentSearch/"+encodeURIComponent(query));
   return arrFrom(data,"instrumentSearch").map(x=>({
-    code:x.insCode,
-    symbol:x.lVal18AFC||"",
-    name:x.lVal30||"",
-    industry:x.sector||""
+    code:x.insCode,symbol:x.lVal18AFC||"",name:x.lVal30||"",industry:x.sector||""
   })).filter(x=>x.code);
 }
 async function loadSingleInstrument(instrument,count){
@@ -314,37 +293,25 @@ async function loadSingleInstrument(instrument,count){
   const price=priceRaw.closingPriceInfo||priceRaw;
   const history=arrFrom(histRaw,"closingPriceDaily");
   const clients=arrFrom(clientRaw,"clientType");
-  const last=num(price.pDrCotVal);
-  const closing=num(price.pClosing);
-  const yesterday=num(price.priceYesterday);
+  const last=num(price.pDrCotVal),closing=num(price.pClosing),yesterday=num(price.priceYesterday);
   const volumes=history.slice(0,20).map(x=>num(x.qTotTran5J));
   const averageVolume=volumes.length?volumes.reduce((a,b)=>a+b,0)/volumes.length:0;
-  const rsi=calcRSI(history);
-  const mfi=calcMFI(history);
-  const buyerPower=calcPower(clients);
+  const rsi=calcRSI(history),mfi=calcMFI(history),buyerPower=calcPower(clients);
   const realMoney=clients.length?num(clients[0].buy_I_Volume)-num(clients[0].sell_I_Volume):0;
-  return {
-    ...instrument,
-    last,closing,yesterday,
-    volume:num(price.qTotTran5J),
+  return {...instrument,last,closing,yesterday,volume:num(price.qTotTran5J),
     change:yesterday?100*(closing-yesterday)/yesterday:0,
-    history,clients,averageVolume,rsi,mfi,buyerPower,realMoney
-  };
+    history,clients,averageVolume,rsi,mfi,buyerPower,realMoney};
 }
 function calcRSI(history,period=14){
   const p=history.map(x=>num(x.pClosing)).filter(x=>x>0).reverse();
   if(p.length<=period)return 0;
   let gain=0,loss=0;
-  for(let i=p.length-period;i<p.length;i++){
-    const d=p[i]-p[i-1];
-    if(d>0)gain+=d;else loss-=d;
-  }
+  for(let i=p.length-period;i<p.length;i++){const d=p[i]-p[i-1];if(d>0)gain+=d;else loss-=d;}
   if(!loss)return 100;
   return 100-100/(1+(gain/loss));
 }
 function calcMFI(history,period=14){
-  const a=history.slice(0,period+1).reverse();
-  if(a.length<period+1)return 0;
+  const a=history.slice(0,period+1).reverse();if(a.length<period+1)return 0;
   let pos=0,neg=0;
   for(let i=1;i<a.length;i++){
     const cur=a[i],prev=a[i-1];
@@ -353,37 +320,24 @@ function calcMFI(history,period=14){
     const flow=tp*num(cur.qTotTran5J);
     if(tp>old)pos+=flow;else if(tp<old)neg+=flow;
   }
-  if(!neg)return 100;
-  return 100-100/(1+pos/neg);
+  if(!neg)return 100;return 100-100/(1+pos/neg);
 }
 function calcPower(rows){
   if(!rows.length)return 0;
   const r=rows[0];
-  const bv=num(r.buy_I_Volume),sv=num(r.sell_I_Volume);
-  const bc=num(r.buy_I_Count),sc=num(r.sell_I_Count);
+  const bv=num(r.buy_I_Volume),sv=num(r.sell_I_Volume),bc=num(r.buy_I_Count),sc=num(r.sell_I_Count);
   if(!bc||!sc||!sv)return 0;
-  const val=(bv/bc)/(sv/sc);
-  return Number.isFinite(val)?val:0;
+  const v=(bv/bc)/(sv/sc);return Number.isFinite(v)?v:0;
 }
 function macdPositive(history){
   const p=history.map(x=>num(x.pClosing)).filter(Boolean).reverse();
   if(p.length<35)return false;
-  function ema(a,n){
-    const k=2/(n+1);
-    let e=a.slice(0,n).reduce((x,y)=>x+y,0)/n;
-    for(let i=n;i<a.length;i++)e=a[i]*k+e*(1-k);
-    return e;
-  }
+  function ema(a,n){const k=2/(n+1);let e=a.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<a.length;i++)e=a[i]*k+e*(1-k);return e;}
   return ema(p,12)>ema(p,26);
 }
-
-/* ---------- single scan filter ---------- */
 function passesSingleFilters(d){
   const tests=[];
-  if($("fVolume").checked){
-    const ratio=Math.max(1,num($("volumeRatio").value)||2);
-    tests.push(d.averageVolume>0&&d.volume>=d.averageVolume*ratio);
-  }
+  if($("fVolume").checked){const r=Math.max(1,num($("volumeRatio").value)||2);tests.push(d.averageVolume>0&&d.volume>=d.averageVolume*r);}
   if($("fMoneyIn").checked)tests.push(d.realMoney>=num($("moneyLimit").value));
   if($("fMoneyOut").checked)tests.push(d.realMoney<=-num($("moneyLimit").value));
   if($("fAvg").checked)tests.push(d.averageVolume>0&&d.volume>d.averageVolume);
@@ -396,18 +350,11 @@ function passesSingleFilters(d){
 }
 function renderSingle(d){
   const cls=d.change>=0?"positive":"negative";
-  return `<tr>
-    <td>—</td>
-    <td>${esc(d.symbol)}</td>
-    <td>${esc(d.name||"")}</td>
-    <td>${fmt(d.last)}</td>
-    <td>${fmt(d.closing)}</td>
-    <td class="${cls}">${fmtPct(d.change)}</td>
-    <td>${fmt(d.volume)}</td>
-  </tr>`;
+  return `<tr><td>—</td><td>${esc(d.symbol)}</td><td>${esc(d.name||"")}</td>
+    <td>${fmt(d.last)}</td><td>${fmt(d.closing)}</td>
+    <td class="${cls}">${fmtPct(d.change)}</td><td>${fmt(d.volume)}</td></tr>`;
 }
 
-/* ---------- events ---------- */
 $("runMarketScan").addEventListener("click",scanWholeMarket);
 $("loadMarket").addEventListener("click",scanWholeMarket);
 $("resultSearch").addEventListener("input",renderMarketRows);
@@ -415,97 +362,75 @@ $("industry").addEventListener("change",renderMarketRows);
 
 $("runScan").addEventListener("click",async()=>{
   const q=$("scanQuery").value.trim();
-  if(!q){
-    msg("scanMessage","برای اسکن نماد واردشده، ابتدا نماد را بنویس؛ یا از دکمه اسکن کل بازار استفاده کن.");
-    return;
-  }
+  if(!q){msg("scanMessage","ابتدا نماد را بنویس.");return;}
   try{
-    msg("scanMessage","در حال دریافت اطلاعات نماد…");
+    msg("scanMessage","در حال دریافت…");
     const found=await searchInstrument(q);
-    if(!found.length)throw new Error("نمادی پیدا نشد.");
+    if(!found.length)throw new Error("نمادی پیدا نشد");
     const d=await loadSingleInstrument(found[0],60);
     lastInstrumentData=d;
-    $("scanRows").innerHTML=passesSingleFilters(d)
-      ?renderSingle(d)
-      :'<tr><td colspan="7">نماد پیدا شد اما شرایط فیلترهای فعال را ندارد.</td></tr>';
+    $("scanRows").innerHTML=passesSingleFilters(d)?renderSingle(d)
+      :'<tr><td colspan="7">شرایط فیلترها برقرار نیست.</td></tr>';
     $("resultCount").textContent="نتیجه اسکن یک نماد";
-    msg("scanMessage",
-      `اطلاعات ${d.symbol} دریافت شد. RSI=${d.rsi.toFixed(1)} | MFI=${d.mfi.toFixed(1)} | `+
-      `قدرت خریدار=${d.buyerPower.toFixed(2)}`);
-  }catch(e){
-    msg("scanMessage","خطا: "+e.message);
-  }
+    msg("scanMessage",`${d.symbol} | RSI=${d.rsi.toFixed(1)} | MFI=${d.mfi.toFixed(1)} | قدرت=${d.buyerPower.toFixed(2)}`);
+  }catch(e){msg("scanMessage","خطا: "+e.message);}
 });
 
 $("testConnection").addEventListener("click",async()=>{
-  msg("scanMessage","در حال آزمایش اتصال به دیده‌بان سهام…");
+  msg("scanMessage","در حال آزمایش اتصال…");
   try{
     const rows=await getCashMarket();
-    msg("scanMessage",`اتصال برقرار شد؛ ${fmt(rows.length)} ردیف سهام دریافت شد.`);
-  }catch(e){
-    msg("scanMessage","اتصال ناموفق بود: "+e.message);
-  }
+    msg("scanMessage",`اتصال برقرار شد؛ ${fmt(rows.length)} ردیف`);
+  }catch(e){msg("scanMessage","ناموفق: "+e.message);}
 });
 
 $("clearFilters").addEventListener("click",()=>{
   document.querySelectorAll('#scanner input[type="checkbox"]').forEach(x=>x.checked=false);
-  msg("scanMessage","همه فیلترها خاموش شدند.");
+  msg("scanMessage","فیلترها خاموش شدند.");
   if(marketRows.length)renderMarketRows();
 });
 
 $("loadSymbol").addEventListener("click",async()=>{
   try{
     const q=$("symbolQuery").value.trim();
-    if(!q)throw new Error("نام نماد را وارد کن.");
-    msg("analysisMessage","در حال دریافت و تحلیل نماد…");
+    if(!q)throw new Error("نام نماد را وارد کن");
+    msg("analysisMessage","در حال دریافت…");
     const found=await searchInstrument(q);
-    if(!found.length)throw new Error("نمادی پیدا نشد.");
+    if(!found.length)throw new Error("نمادی پیدا نشد");
     const count=Number($("historyCount").value);
     const d=await loadSingleInstrument(found[0],count);
-    const changeCls=d.change>=0?"positive":"negative";
+    const cls=d.change>=0?"positive":"negative";
     const histRows=d.history.map(x=>{
       const date=toPersianDate(x.dEven||x.deven||"");
-      return `<tr>
-        <td>${esc(date)}</td>
-        <td>${fmt(x.pClosing)}</td>
-        <td>${fmt(x.qTotTran5J)}</td>
-        <td>${fmt(x.priceMin)}</td>
-        <td>${fmt(x.priceMax)}</td>
-      </tr>`;
+      return `<tr><td>${esc(date)}</td><td>${fmt(x.pClosing)}</td><td>${fmt(x.qTotTran5J)}</td>
+        <td>${fmt(x.priceMin)}</td><td>${fmt(x.priceMax)}</td></tr>`;
     }).join("");
     $("symbolResult").innerHTML=`
       <div class="statgrid">
         <div class="stat">نماد<b>${esc(d.symbol)}</b></div>
         <div class="stat">آخرین قیمت<b>${fmt(d.last)}</b></div>
         <div class="stat">قیمت پایانی<b>${fmt(d.closing)}</b></div>
-        <div class="stat">تغییر روزانه<b class="${changeCls}">${fmtPct(d.change)}</b></div>
-        <div class="stat">حجم معاملات<b>${fmt(d.volume)}</b></div>
-        <div class="stat">میانگین حجم ۲۰ روز<b>${fmt(d.averageVolume)}</b></div>
+        <div class="stat">تغییر<b class="${cls}">${fmtPct(d.change)}</b></div>
+        <div class="stat">حجم<b>${fmt(d.volume)}</b></div>
+        <div class="stat">میانگین حجم ۲۰روزه<b>${fmt(d.averageVolume)}</b></div>
         <div class="stat">RSI<b>${d.rsi.toFixed(2)}</b></div>
         <div class="stat">MFI<b>${d.mfi.toFixed(2)}</b></div>
-        <div class="stat">قدرت خریدار حقیقی<b>${d.buyerPower.toFixed(2)}</b></div>
-        <div class="stat">خالص حجم حقیقی<b>${fmt(d.realMoney)}</b></div>
+        <div class="stat">قدرت خریدار<b>${d.buyerPower.toFixed(2)}</b></div>
+        <div class="stat">خالص حقیقی<b>${fmt(d.realMoney)}</b></div>
       </div>
       <h3>سابقه قیمت</h3>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>تاریخ</th><th>قیمت پایانی</th><th>حجم</th><th>کمترین</th><th>بیشترین</th></tr></thead>
-          <tbody>${histRows||'<tr><td colspan="5">سابقه‌ای موجود نیست.</td></tr>'}</tbody>
-        </table>
-      </div>
-      <p class="muted">این محاسبات بر اساس داده‌های دریافتی است و توصیه خرید یا فروش نیست.</p>`;
+      <div class="table-wrap"><table>
+        <thead><tr><th>تاریخ</th><th>پایانی</th><th>حجم</th><th>کمترین</th><th>بیشترین</th></tr></thead>
+        <tbody>${histRows||'<tr><td colspan="5">سابقه‌ای نیست</td></tr>'}</tbody>
+      </table></div>`;
     msg("analysisMessage","اطلاعات "+d.symbol+" دریافت شد.");
-  }catch(e){
-    msg("analysisMessage","خطا: "+e.message);
-    $("symbolResult").innerHTML="";
-  }
+  }catch(e){msg("analysisMessage","خطا: "+e.message);$("symbolResult").innerHTML="";}
 });
 
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
   document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
-  b.classList.add("active");
-  $(b.dataset.page).classList.add("active");
+  b.classList.add("active");$(b.dataset.page).classList.add("active");
 }));
 </script>
 </body>
