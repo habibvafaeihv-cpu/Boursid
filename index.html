@@ -37,7 +37,6 @@ th{background:#f8fafc;color:#475467}
 .stat{background:#f8fafc;border:1px solid #e8ebef;border-radius:9px;padding:12px}
 .stat b{display:block;font-size:16px;margin-top:7px}
 footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
-/* نمودار کوچک */
 .mini-chart{width:110px;height:38px;display:block;margin:0 auto}
 .mini-chart polyline{fill:none;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
 .mini-chart .up{stroke:#159455}
@@ -263,9 +262,8 @@ function passesSingleFilters(d){
   return $("logic").value==="or"?tests.some(Boolean):tests.every(Boolean);
 }
 
-/* ---------- نمودار خطی کوچک ---------- */
 function buildMiniChart(points,id){
-  if(!points||points.length<2)return `<svg class="mini-chart" viewBox="0 0 110 38" data-chart="${esc(id||"")}"><text x="55" y="22" text-anchor="middle" font-size="8" fill="#98a2b3">ندارد</text></svg>`;
+  if(!points||points.length<2)return `<svg class="mini-chart" viewBox="0 0 110 38"><text x="55" y="22" text-anchor="middle" font-size="8" fill="#98a2b3">ندارد</text></svg>`;
   const W=110,H=38,PAD=3;
   const min=Math.min(...points),max=Math.max(...points);
   const range=(max-min)||1;
@@ -277,12 +275,11 @@ function buildMiniChart(points,id){
   }).join(" ");
   const first=points[0],last=points[n-1];
   const cls=last>first?"up":(last<first?"down":"flat");
-  return `<svg class="mini-chart" viewBox="0 0 ${W} ${H}" data-chart="${esc(id||"")}">
+  return `<svg class="mini-chart" viewBox="0 0 ${W} ${H}">
     <line class="baseline" x1="${PAD}" y1="${H-PAD}" x2="${W-PAD}" y2="${H-PAD}"/>
     <polyline class="${cls}" points="${coords}"/>
   </svg>`;
 }
-
 function renderRows(rows){
   const term=faNorm($("resultSearch").value||"");
   let f=rows;
@@ -290,10 +287,9 @@ function renderRows(rows){
   if(!f.length){$("scanRows").innerHTML='<tr><td colspan="8">نتیجه‌ای نیست.</td></tr>';return;}
   $("scanRows").innerHTML=f.map(d=>{
     const cls=d.change>=0?"positive":"negative";
-    const chartId=d.code||d.symbol;
     const points=(d.history||[]).map(x=>num(x.pClosing)).filter(x=>x>0).reverse();
     return `<tr>
-      <td>${buildMiniChart(points,chartId)}</td>
+      <td>${buildMiniChart(points,d.code||d.symbol)}</td>
       <td>${esc(d.industry||"—")}</td>
       <td>${esc(d.symbol)}</td>
       <td>${esc(d.name||"")}</td>
@@ -304,10 +300,7 @@ function renderRows(rows){
     </tr>`;
   }).join("");
 }
-
-/* ---------- بارگذاری نمودارها بعد از اسکن ---------- */
 async function loadChartsForResults(results,label){
-  // برای هر نماد در results اگر history کمتر از 60 روز است، یک درخواست اضافه برای 120 روز می‌زنیم
   const need=results.filter(d=>(d.history?.length||0)<60||!chartCache[d.code]);
   if(!need.length)return;
   msg("scanMessage",`بارگذاری نمودارهای ${fmt(need.length)} نماد…`);
@@ -324,12 +317,8 @@ async function loadChartsForResults(results,label){
           const hist=arrFrom(histRaw,"closingPriceDaily");
           chartCache[d.code]=hist.map(x=>num(x.pClosing)).filter(x=>x>0).reverse();
         }
-        if(d.history){
-          const combined=d.history.slice();
-          // اگر تاریخچه کوتاه است، از cache استفاده کن
-          if(combined.length<60&&chartCache[d.code]?.length){
-            d.history=chartCache[d.code].map((p)=>({pClosing:p}));
-          }
+        if(d.history&&d.history.length<60&&chartCache[d.code]?.length){
+          d.history=chartCache[d.code].map(p=>({pClosing:p}));
         }
       }catch(_){}
       done++;
@@ -342,7 +331,6 @@ async function loadChartsForResults(results,label){
   await Promise.all(Array.from({length:Math.min(CONCURRENCY,queue.length)},()=>worker()));
   renderRows(results);
 }
-
 async function scanSymbolList(symbols,label){
   scanCancelled=false;
   const results=[];
@@ -353,7 +341,6 @@ async function scanSymbolList(symbols,label){
   msg("scanMessage",`شروع اسکن ${label}: ${fmt(queue.length)} نماد…`);
   $("runIndustryScan").disabled=true;
   $("runMarketScan").disabled=true;
-
   async function worker(){
     while(true){
       if(scanCancelled)return;
@@ -376,7 +363,6 @@ async function scanSymbolList(symbols,label){
     }
   }
   await Promise.all(Array.from({length:Math.min(CONCURRENCY,queue.length)},()=>worker()));
-
   $("runIndustryScan").disabled=false;
   $("runMarketScan").disabled=false;
   renderRows(results);
@@ -394,7 +380,7 @@ $("runScan").addEventListener("click",async()=>{
     msg("scanMessage","در حال دریافت…");
     const f=await searchInstrument(q);
     if(!f.length)throw new Error("نمادی پیدا نشد");
-    const d=await loadSingleInstrument(f[0],120); // ۱۲۰ روز برای نمودار ۶ ماهه
+    const d=await loadSingleInstrument(f[0],120);
     if(!d.industry)d.industry="نامشخص";
     currentResults=passesSingleFilters(d)?[d]:[];
     renderRows(currentResults);
@@ -424,7 +410,6 @@ $("clearFilters").addEventListener("click",()=>{
   msg("scanMessage","فیلترها خاموش شدند.");
 });
 $("resultSearch").addEventListener("input",()=>renderRows(currentResults));
-
 $("loadSymbol").addEventListener("click",async()=>{
   try{
     const q=$("symbolQuery").value.trim();
@@ -450,4 +435,27 @@ $("loadSymbol").addEventListener("click",async()=>{
         <div class="stat">قیمت پایانی<b>${fmt(d.closing)}</b></div>
         <div class="stat">تغییر<b class="${cls}">${fmtPct(d.change)}</b></div>
         <div class="stat">حجم<b>${fmt(d.volume)}</b></div>
-        <div class="stat">میانگین حجم 
+        <div class="stat">میانگین حجم ۲۰روزه<b>${fmt(d.averageVolume)}</b></div>
+        <div class="stat">RSI<b>${d.rsi.toFixed(2)}</b></div>
+        <div class="stat">MFI<b>${d.mfi.toFixed(2)}</b></div>
+        <div class="stat">قدرت خریدار<b>${d.buyerPower.toFixed(2)}</b></div>
+        <div class="stat">خالص حقیقی<b>${fmt(d.realMoney)}</b></div>
+      </div>
+      <h3>نمودار قیمت</h3>
+      <div style="text-align:center;margin:8px 0">${buildMiniChart(points,d.code)}</div>
+      <h3>سابقه قیمت</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>تاریخ</th><th>پایانی</th><th>حجم</th><th>کمترین</th><th>بیشترین</th></tr></thead>
+        <tbody>${histRows||'<tr><td colspan="5">سابقه‌ای نیست</td></tr>'}</tbody>
+      </table></div>`;
+    msg("analysisMessage","اطلاعات "+d.symbol+" دریافت شد.");
+  }catch(e){msg("analysisMessage","خطا: "+e.message);$("symbolResult").innerHTML="";}
+});
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+  document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");$(b.dataset.page).classList.add("active");
+}));
+</script>
+</body>
+</html>
