@@ -43,6 +43,11 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
 .mini-chart .down{stroke:#d92d20}
 .mini-chart .flat{stroke:#98a2b3}
 .mini-chart .baseline{stroke:#e5e7eb;stroke-width:.6;stroke-dasharray:2 2}
+.score{font-weight:bold;font-size:14px}
+.score.high{color:#159455}
+.score.mid{color:#b54708}
+.score.low{color:#d92d20}
+.reason{white-space:normal;font-size:11px;line-height:1.5;text-align:right;max-width:220px}
 @media(max-width:500px){main{padding:10px}.card{padding:11px}}
 </style>
 </head>
@@ -94,14 +99,14 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
       <button class="btn" id="testConnection">بررسی اتصال</button>
     </div>
     <div id="scanMessage" class="message">یک نماد وارد کن یا یک صنعت را انتخاب کن.</div>
-    <p id="scanInfo" class="muted">اسکن موازی با ۲۰ درخواست هم‌زمان. بعد از اسکن، نمودار ۶ ماههٔ هر نماد بارگذاری می‌شود.</p>
+    <p id="scanInfo" class="muted">امتیازدهی ۰ تا ۱۰۰ بر اساس ترکیب سیگنال‌های تکنیکال و حقیقی/حقوقی. نمودار قیمت تعدیل‌شده.</p>
   </div>
-  <div class="card"><h3>نتایج اسکن</h3>
+  <div class="card"><h3>نتایج اسکن (مرتب‌شده بر اساس امتیاز)</h3>
     <div class="field"><label for="resultSearch">جست‌وجو در نتایج</label><input id="resultSearch" placeholder="فیلتر سریع"></div>
     <p id="resultCount" class="muted">هنوز داده‌ای دریافت نشده است.</p>
     <div class="table-wrap"><table>
-    <thead><tr><th>نمودار ۶ ماهه</th><th>صنعت</th><th>نماد</th><th>نام شرکت</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>درصد تغییر</th><th>حجم</th></tr></thead>
-    <tbody id="scanRows"><tr><td colspan="8">هنوز اسکن انجام نشده است.</td></tr></tbody>
+    <thead><tr><th>نمودار ۶ ماهه</th><th>امتیاز</th><th>صنعت</th><th>نماد</th><th>نام شرکت</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>درصد تغییر</th><th>حجم</th><th>دلیل انتخاب</th></tr></thead>
+    <tbody id="scanRows"><tr><td colspan="10">هنوز اسکن انجام نشده است.</td></tr></tbody>
   </table></div></div>
 </section>
 <section id="analysis" class="page">
@@ -196,6 +201,8 @@ async function searchInstrument(query){
   const data=await getJSON(API+"Instrument/GetInstrumentSearch/"+encodeURIComponent(query));
   return arrFrom(data,"instrumentSearch").map(x=>({code:x.insCode,symbol:x.lVal18AFC||"",name:x.lVal30||"",industry:x.sector||""})).filter(x=>x.code);
 }
+
+/* pClosing تعدیل‌شده است. برای خام، pClosingNotAdjusted */
 async function loadSingleInstrument(instrument,count){
   const safeCount=Math.max(30,Number(count)||30);
   const [priceRaw,histRaw,clientRaw]=await Promise.all([
@@ -211,9 +218,13 @@ async function loadSingleInstrument(instrument,count){
   const averageVolume=volumes.length?volumes.reduce((a,b)=>a+b,0)/volumes.length:0;
   const rsi=calcRSI(history),mfi=calcMFI(history),buyerPower=calcPower(clients);
   const realMoney=clients.length?num(clients[0].buy_I_Volume)-num(clients[0].sell_I_Volume):0;
-  return {...instrument,last,closing,yesterday,volume:num(price.qTotTran5J),
+  const d={...instrument,last,closing,yesterday,volume:num(price.qTotTran5J),
     change:yesterday?100*(closing-yesterday)/yesterday:0,
     history,clients,averageVolume,rsi,mfi,buyerPower,realMoney};
+  // امتیاز و دلیل
+  const {score,reasons}=computeScore(d);
+  d.score=score;d.reasons=reasons;
+  return d;
 }
 function calcRSI(history,period=14){
   const p=history.map(x=>num(x.pClosing)).filter(x=>x>0).reverse();
@@ -262,6 +273,52 @@ function passesSingleFilters(d){
   return $("logic").value==="or"?tests.some(Boolean):tests.every(Boolean);
 }
 
+/* ---------- امتیازدهی ---------- */
+function computeScore(d){
+  let score=0;const reasons=[];
+  // 1) MACD (۰-۲۰)
+  const macd=macdPositive(d.history);
+  if(macd){score+=20;reasons.push("MACD+");}
+  // 2) ورود/خروج پول حقیقی (۰-۲۵)
+  if(d.realMoney>0){
+    score+=15;
+    reasons.push("ورود پول حقیقی");
+    if(d.volume>0&&d.realMoney>=d.volume*0.1){score+=10;reasons.push("ورود پول قوی");}
+  }else if(d.realMoney<0){
+    reasons.push("خروج پول حقیقی");
+  }
+  // 3) قدرت خریدار (۰-۲۰)
+  if(d.buyerPower>=2){score+=20;reasons.push("قدرت خریدار بالا");}
+  else if(d.buyerPower>=1.5){score+=15;reasons.push("قدرت خریدار خوب");}
+  else if(d.buyerPower>=1){score+=8;}
+  // 4) RSI (۰-۱۵)
+  if(d.rsi>=40&&d.rsi<=60){score+=15;reasons.push(`RSI متعادل (${d.rsi.toFixed(0)})`);}
+  else if(d.rsi>=30&&d.rsi<40){score+=10;reasons.push(`RSI فروش بیش از حد (${d.rsi.toFixed(0)})`);}
+  else if(d.rsi>60&&d.rsi<=70){score+=8;reasons.push(`RSI صعودی (${d.rsi.toFixed(0)})`);}
+  else if(d.rsi>70){score+=3;reasons.push(`RSI اشباع خرید (${d.rsi.toFixed(0)})`);}
+  else if(d.rsi>0&&d.rsi<30){score+=10;reasons.push(`RSI افت شدید (${d.rsi.toFixed(0)})`);}
+  // 5) MFI (۰-۱۵)
+  if(d.mfi>=70){score+=15;reasons.push(`MFI قوی (${d.mfi.toFixed(0)})`);}
+  else if(d.mfi>=50){score+=10;reasons.push(`MFI مثبت (${d.mfi.toFixed(0)})`);}
+  else if(d.mfi>=30){score+=5;}
+  // 6) حجم مشکوک (۰-۱۵)
+  if(d.averageVolume>0&&d.volume>=d.averageVolume*2){score+=15;reasons.push("حجم مشکوک");}
+  else if(d.averageVolume>0&&d.volume>=d.averageVolume*1.5){score+=10;reasons.push("حجم بالا");}
+  else if(d.averageVolume>0&&d.volume>d.averageVolume){score+=5;}
+  // 7) روند قیمت ۶ ماه (۰-۱۵)
+  const pts=(d.history||[]).map(x=>num(x.pClosing)).filter(x=>x>0);
+  if(pts.length>=20){
+    const first=pts[pts.length-1],lastP=pts[0];
+    const trend=((lastP-first)/first)*100;
+    if(trend>=15){score+=15;reasons.push("روند صعودی");}
+    else if(trend>=5){score+=10;reasons.push("روند مثبت");}
+    else if(trend<=-15){score+=2;reasons.push("روند نزولی");}
+  }
+  score=Math.max(0,Math.min(100,Math.round(score)));
+  if(!reasons.length)reasons.push("سیگنال خاصی نیست");
+  return {score,reasons};
+}
+
 function buildMiniChart(points,id){
   if(!points||points.length<2)return `<svg class="mini-chart" viewBox="0 0 110 38"><text x="55" y="22" text-anchor="middle" font-size="8" fill="#98a2b3">ندارد</text></svg>`;
   const W=110,H=38,PAD=3;
@@ -280,16 +337,20 @@ function buildMiniChart(points,id){
     <polyline class="${cls}" points="${coords}"/>
   </svg>`;
 }
+function scoreClass(s){return s>=70?"high":s>=40?"mid":"low";}
 function renderRows(rows){
   const term=faNorm($("resultSearch").value||"");
-  let f=rows;
+  let f=rows.slice();
   if(term)f=f.filter(x=>faNorm(x.symbol).includes(term)||faNorm(x.name).includes(term)||faNorm(x.industry).includes(term));
-  if(!f.length){$("scanRows").innerHTML='<tr><td colspan="8">نتیجه‌ای نیست.</td></tr>';return;}
+  // مرتب‌سازی نزولی بر اساس امتیاز
+  f.sort((a,b)=>(b.score||0)-(a.score||0));
+  if(!f.length){$("scanRows").innerHTML='<tr><td colspan="10">نتیجه‌ای نیست.</td></tr>';return;}
   $("scanRows").innerHTML=f.map(d=>{
     const cls=d.change>=0?"positive":"negative";
     const points=(d.history||[]).map(x=>num(x.pClosing)).filter(x=>x>0).reverse();
     return `<tr>
       <td>${buildMiniChart(points,d.code||d.symbol)}</td>
+      <td class="score ${scoreClass(d.score||0)}">${d.score||0}</td>
       <td>${esc(d.industry||"—")}</td>
       <td>${esc(d.symbol)}</td>
       <td>${esc(d.name||"")}</td>
@@ -297,6 +358,7 @@ function renderRows(rows){
       <td>${fmt(d.closing)}</td>
       <td class="${cls}">${fmtPct(d.change)}</td>
       <td>${fmt(d.volume)}</td>
+      <td class="reason">${esc((d.reasons||[]).join("، "))}</td>
     </tr>`;
   }).join("");
 }
@@ -367,9 +429,9 @@ async function scanSymbolList(symbols,label){
   $("runMarketScan").disabled=false;
   renderRows(results);
   $("resultCount").textContent=`اسکن‌شده: ${fmt(done)} | نتایج منطبق: ${fmt(results.length)}`;
-  msg("scanMessage",`اسکن ${label} تمام شد. نتایج: ${fmt(results.length)}. بارگذاری نمودارها…`);
+  msg("scanMessage",`اسکن ${label} تمام شد. ${fmt(results.length)} نتیجه. بارگذاری نمودارها…`);
   await loadChartsForResults(results,label);
-  msg("scanMessage",`تمام شد. ${fmt(results.length)} نتیجه با نمودار ۶ ماهه.`);
+  msg("scanMessage",`تمام شد. ${fmt(results.length)} نتیجه با نمودار و امتیاز.`);
   return results;
 }
 
@@ -385,7 +447,7 @@ $("runScan").addEventListener("click",async()=>{
     currentResults=passesSingleFilters(d)?[d]:[];
     renderRows(currentResults);
     $("resultCount").textContent="نتیجه اسکن یک نماد";
-    msg("scanMessage",`${d.symbol} | صنعت: ${d.industry} | RSI=${d.rsi.toFixed(1)}`);
+    msg("scanMessage",`${d.symbol} | امتیاز: ${d.score} | ${d.reasons.join("، ")}`);
   }catch(e){msg("scanMessage","خطا: "+e.message);}
 });
 $("runIndustryScan").addEventListener("click",async()=>{
@@ -431,6 +493,7 @@ $("loadSymbol").addEventListener("click",async()=>{
       <div class="statgrid">
         <div class="stat">نماد<b>${esc(d.symbol)}</b></div>
         <div class="stat">صنعت<b>${esc(d.industry)}</b></div>
+        <div class="stat">امتیاز<b class="score ${scoreClass(d.score)}">${d.score}</b></div>
         <div class="stat">آخرین قیمت<b>${fmt(d.last)}</b></div>
         <div class="stat">قیمت پایانی<b>${fmt(d.closing)}</b></div>
         <div class="stat">تغییر<b class="${cls}">${fmtPct(d.change)}</b></div>
@@ -441,7 +504,8 @@ $("loadSymbol").addEventListener("click",async()=>{
         <div class="stat">قدرت خریدار<b>${d.buyerPower.toFixed(2)}</b></div>
         <div class="stat">خالص حقیقی<b>${fmt(d.realMoney)}</b></div>
       </div>
-      <h3>نمودار قیمت</h3>
+      <div class="message"><b>دلایل انتخاب:</b> ${esc(d.reasons.join("، "))}</div>
+      <h3>نمودار قیمت تعدیل‌شده</h3>
       <div style="text-align:center;margin:8px 0">${buildMiniChart(points,d.code)}</div>
       <h3>سابقه قیمت</h3>
       <div class="table-wrap"><table>
