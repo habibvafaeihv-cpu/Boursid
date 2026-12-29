@@ -145,40 +145,52 @@ function arrFrom(data,key){return Array.isArray(data?.[key])?data[key]:[];}
 
 function marketWatchUrl(){
   const q=new URLSearchParams();
-  q.set("market","0");
-  q.set("industrialGroup","");
-  // فقط نوع اوراق سهام؛ نه صندوق‌ها و سایر اوراق
-  q.set("paperTypes[0]","1");
-  q.set("showTraded","false");
-  q.set("withBestLimits","false");
-  q.set("hEven","0");
-  q.set("RefID","0");
+  q.set("market","0");q.set("industrialGroup","");
+  for(let i=0;i<9;i++)q.set(`paperTypes[${i}]`,String(i+1));
+  q.set("showTraded","false");q.set("withBestLimits","false");q.set("hEven","0");q.set("RefID","0");
   return API+"ClosingPrice/GetMarketWatch?"+q.toString();
 }
+function faNorm(s){return String(s||"").replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/[\u200c\s]/g,"").trim();}
 function toPersianDate(raw){
-  const s=String(raw||"");
+  const s=String(raw??"");
   if(!/^\d{8}$/.test(s))return "—";
+  // TSETMC dEven is Gregorian YYYYMMDD; show the same exact market date in ISO form.
   return s.slice(0,4)+"/"+s.slice(4,6)+"/"+s.slice(6,8);
 }
 function normalizeMarketItem(x){
-  const flow=num(x.flow);
-  const close=num(x.pcl??x.pClosing);
-  const last=num(x.pdv??x.pDrCotVal);
-  const pct=num(x.pcpc);
+  const close=num(x.pcl??x.pClosing),last=num(x.pdv??x.pDrCotVal),yesterday=num(x.py);
   return {
-    code:String(x.insCode||x.insID||""),
-    symbol:String(x.lva||"").trim(),
-    name:String(x.lvc||"").trim(),
-    last,closing:close,change:pct,
-    volume:num(x.qtj??x.qTotTran5J),
-    value:num(x.qtc??x.qTotCap),
-    trades:num(x.ztt??x.zTotTran),
-    low:num(x.pmn??x.priceMin),
-    high:num(x.pmx??x.priceMax),
-    date:toPersianDate(x.dEven),
-    flow,
-    industry:String(x.csv||"")
+    code:String(x.insCode||""),symbol:String(x.lva||"").trim(),name:String(x.lvc||"").trim(),
+    last,closing:close,change:num(x.pcpc),volume:num(x.qtj??x.qTotTran5J),
+    value:num(x.qtc??x.qTotCap),trades:num(x.ztt??x.zTotTran),
+    low:num(x.pmn),high:num(x.pmx),date:toPersianDate(x.dEven),
+    industryCode:String(x.csv||"").trim(),paperType:String(x.yVal??"")
   };
+}
+async function getStaticMarketData(){
+  const data=await getJSON(API+"StaticData/GetStaticData");
+  const all=Array.isArray(data.staticData)?data.staticData:[];
+  const industries=all.filter(x=>x.type==="IndustrialGroup");
+  const paperTypes=all.filter(x=>x.type==="PaperType");
+  return {industries,paperTypes};
+}
+function isOrdinaryShare(row,paperTypes){
+  // Determine share-type codes from TSETMC's live static dictionary, excluding bonds, Murabaha and funds.
+  const shareCodes=paperTypes.filter(p=>{
+    const n=faNorm(p.name||p.description||"");
+    return n.includes("سهام") && !/(مرابحه|صکوک|اوراق|اجاره|گواهی|صندوق|اختیار|آتی|مشارکت)/.test(n);
+  }).map(p=>String(p.code??p.id));
+  if(!shareCodes.length)return false;
+  return shareCodes.includes(String(row.paperType));
+}
+function fillIndustryOptions(industries){
+  const select=$("industry"),old=select.value;
+  const list=industries.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"fa"));
+  select.innerHTML='<option value="">همه صنایع</option>'+list.map(x=>{
+    const code=String(x.code??x.id??"");
+    return `<option value="${esc(code)}">${esc(x.name||x.description||code)}</option>`;
+  }).join("");
+  if(list.some(x=>String(x.code??x.id)===old))select.value=old;
 }
 function marketItemMatchesFilters(d){
   const tests=[];
@@ -189,11 +201,11 @@ function marketItemMatchesFilters(d){
   return tests.length===0?true:($("logic").value==="or"?tests.some(Boolean):tests.every(Boolean));
 }
 function renderMarketRows(){
-  const term=($("resultSearch").value||"").trim().toLowerCase();
-  let rows=marketRows.filter(x=>!term||x.symbol.toLowerCase().includes(term)||x.name.toLowerCase().includes(term));
+  const term=faNorm($("resultSearch").value||"");
+  let rows=marketRows.filter(x=>!term||faNorm(x.symbol).includes(term)||faNorm(x.name).includes(term));
   const industry=$("industry").value;
-  if(industry)rows=rows.filter(x=>x.industry===industry);
-  $("resultCount").textContent=`تعداد سهام بورس و فرابورس: ${fmt(marketRows.length)} | نتیجه قابل نمایش: ${fmt(rows.length)}`;
+  if(industry)rows=rows.filter(x=>x.industryCode===industry);
+  $("resultCount").textContent=`تعداد سهام عادی بورس و فرابورس: ${fmt(marketRows.length)} | نتیجه قابل نمایش: ${fmt(rows.length)}`;
   if(!rows.length){$("scanRows").innerHTML='<tr><td colspan="7">نتیجه‌ای وجود ندارد.</td></tr>';return;}
   $("scanRows").innerHTML=rows.map(d=>{
     const cls=d.change>=0?"positive":"negative";
@@ -201,23 +213,28 @@ function renderMarketRows(){
   }).join("");
 }
 async function scanWholeMarket(){
-  msg("scanMessage","در حال دریافت فهرست کل بازار از دیده‌بان TSETMC…");
+  msg("scanMessage","در حال دریافت فهرست صنایع و نوع اوراق، سپس دریافت دیده‌بان بازار…");
   $("runMarketScan").disabled=true;
   try{
-    const raw=await getJSON(marketWatchUrl());
-    const records=arrFrom(raw,"marketwatch");
-    if(!records.length)throw new Error("پاسخ دریافت شد اما فهرست marketwatch خالی بود یا ساختار آن متفاوت است.");
-    marketRows=records.map(normalizeMarketItem).filter(x=>(x.flow===1||x.flow===2)&&x.symbol&&x.code);
-    const industries=[...new Set(marketRows.map(x=>x.industry).filter(Boolean))].sort();
-    const select=$("industry");
-    const previous=select.value;
-    select.innerHTML='<option value="">همه صنایع</option>'+industries.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");
-    if(industries.includes(previous))select.value=previous;
+    const [staticData,raw]=await Promise.all([
+      getStaticMarketData(),getJSON(marketWatchUrl())
+    ]);
+    const records=Array.isArray(raw.marketwatch)?raw.marketwatch:[];
+    if(!records.length)throw new Error("فهرست دیده‌بان خالی است یا ساختار پاسخ تغییر کرده است.");
+    fillIndustryOptions(staticData.industries);
+    const normalized=records.map(normalizeMarketItem);
+    const shares=normalized.filter(x=>x.symbol&&x.code&&isOrdinaryShare(x,staticData.paperTypes));
+    if(!shares.length){
+      const types=[...new Set(normalized.map(x=>x.paperType))].join("، ");
+      throw new Error("سهام عادی از فرهنگ نوع اوراق تشخیص داده نشد. کدهای برگشتی: "+types);
+    }
+    const industryMap=new Map(staticData.industries.map(x=>[String(x.code??x.id),x.name||x.description||""]));
+    marketRows=shares.map(x=>({...x,industry:industryMap.get(x.industryCode)||"نامشخص"}));
     renderMarketRows();
-    msg("scanMessage",`اسکن سهام بورس و فرابورس انجام شد؛ ${fmt(marketRows.length)} نماد دریافت شد. برای محدود کردن نتایج از کادر جست‌وجو استفاده کن.`);
-    $("scanInfo").textContent="فقط ردیف‌های دارای flow برابر ۱ (بورس) یا ۲ (فرابورس) و نوع اوراق سهام نمایش داده می‌شوند. تاریخ از فیلد dEven دیده‌بان گرفته شده است. اندیکاتورهای تکنیکال و داده حقیقی/حقوقی در مرحله بعد به‌صورت گروهی تکمیل می‌شوند.";
+    msg("scanMessage",`دریافت انجام شد: ${fmt(marketRows.length)} نماد سهام عادی از بورس و فرابورس. مرابحه و سایر اوراق غیرسهامی حذف شده‌اند.`);
+    $("scanInfo").textContent="تاریخ از فیلد dEven دیده‌بان نمایش داده می‌شود. فهرست صنایع از فرهنگ رسمی گروه‌های صنعتی TSETMC گرفته شده است. فیلترهای تکنیکال و حقیقی/حقوقی هنوز باید برای کل بازار تکمیل شوند.";
   }catch(e){
-    msg("scanMessage","دریافت کل بازار ناموفق بود: "+e.message+" — ممکن است دسترسی مستقیم مرورگر به TSETMC محدود شده باشد.");
+    msg("scanMessage","خطا در دریافت کل بازار: "+e.message);
   }finally{$("runMarketScan").disabled=false;}
 }
 async function searchInstrument(query){
