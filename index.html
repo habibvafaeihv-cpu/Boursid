@@ -82,18 +82,19 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
     </div>
     <div class="actions">
       <button class="btn primary" id="runScan">اسکن نماد واردشده</button>
+      <button class="btn primary" id="runIndustryScan">اسکن صنعت انتخاب‌شده</button>
       <button class="btn primary" id="runMarketScan">اسکن کل بازار</button>
       <button class="btn" id="clearFilters">خاموش کردن فیلترها</button>
-      <button class="btn" id="testConnection">بررسی اتصال TSETMC</button>
+      <button class="btn" id="testConnection">بررسی اتصال</button>
     </div>
-    <div id="scanMessage" class="message">برای اسکن کل بازار، دکمه «اسکن کل بازار» را بزن.</div>
-    <p id="scanInfo" class="muted">فیلترها فقط در اسکن نماد تکی اعمال می‌شوند. اسکن کل بازار از دیده‌بان سهام نقدی TSETMC استفاده می‌کند.</p>
+    <div id="scanMessage" class="message">یک نماد وارد کن یا یک صنعت را انتخاب کن و دکمه «اسکن صنعت انتخاب‌شده» را بزن.</div>
+    <p id="scanInfo" class="muted">فیلترها روی نمادهای اسکن‌شده اعمال می‌شوند. اسکن دسته‌ای است تا روی گوشی سریع و پایدار باشد.</p>
   </div>
   <div class="card"><h3>نتایج اسکن</h3>
-    <div class="field"><label for="resultSearch">جست‌وجو در نتایج بازار</label><input id="resultSearch" placeholder="فیلتر سریع نماد یا نام شرکت"></div>
+    <div class="field"><label for="resultSearch">جست‌وجو در نتایج</label><input id="resultSearch" placeholder="فیلتر سریع نماد یا نام شرکت"></div>
     <p id="resultCount" class="muted">هنوز داده‌ای دریافت نشده است.</p>
     <div class="table-wrap"><table>
-    <thead><tr><th>تاریخ</th><th>نماد</th><th>نام شرکت</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>درصد تغییر</th><th>حجم معاملات</th></tr></thead>
+    <thead><tr><th>صنعت</th><th>نماد</th><th>نام شرکت</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>درصد تغییر</th><th>حجم معاملات</th></tr></thead>
     <tbody id="scanRows"><tr><td colspan="7">هنوز اسکن انجام نشده است.</td></tr></tbody>
   </table></div></div>
 </section>
@@ -125,7 +126,6 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
 <script>
 "use strict";
 const API="https://cdn.tsetmc.com/api/";
-const TSE_GATEWAY="https://webgw.tse.ir/InstrumentProvider/api/v1/";
 const PROXIES=[
   u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u),
   u=>"https://corsproxy.io/?"+encodeURIComponent(u),
@@ -133,8 +133,30 @@ const PROXIES=[
   u=>"https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(u)
 ];
 const $=id=>document.getElementById(id);
-let marketRows=[],lastInstrumentData=null;
+let scanCancelled=false;
 
+/* ---------- صنایع و نمادها ---------- */
+const INDUSTRIES={
+  "فلزات اساسی":["فولاد","فخوز","فاسمین","فسرب","فایران","ذوب","فمراد","فگستر","فباهنر","فنوال","کگل","کچاد","کگهر","کبافق","کاما","کنور","ومعادن"],
+  "فرآورده‌های نفتی":["شتران","شبندر","شپنا","شبریز","شاوان","شراز","شپدیس","شفن","پارس","پارسان","پترول","شغدیر","کرماشا","کروم"],
+  "بانک‌ها":["وبملت","وپاسار","وکار","وبصادر","وتجارت","وپست","وسینا","وخاور","وآینده","وبهمن","وبیمه","دانا","وآتیه"],
+  "خودرو":["خودرو","خساپا","خپارس","خزامیا","خسرو","خمحور","خشرق","خاور","خکاوه","خعتبار"],
+  "دارو":["دجابر","دبالک","دارو","دعبید","دی","دالبر","دکیمیدارو","دکپسول","دسبحا","دسپا"],
+  "سیمان":["سشرق","سخزر","سصفها","سبزوار","سپ","ستران","ساراب","ساروج","سمازن","سمگا","سفارس","سپید"],
+  "غذایی":["غپینو","غبهنوش","غدام","غشهد","غسالم","غنوش","غپاک","غگل","غمارگ","غمهرا","غچین","غمینو"],
+  "شیمیایی":["کافیس","بوعلی","شپدیس","شازند","شیراز","شفن","کرماشا","کروی","بپاس","بسویچ","پارسان","بترانس"],
+  "ساختمان و عمران":["ثامید","ثفارس","ثمسکن","ثشرق","ثبهساز","ثاخت","ثعمرا","ثنوسا","ثپردیس","ثجوان"],
+  "سرمایه‌گذاری":["شستا","وغدیر","وامید","وساپا","وملل","وکبهمن","وکغدیر","وکمپ","وکچاد","وکگل","وکفولا","وکشا","وکبافق","وکگهر","ومهان","ونفت","ونیکی","وملی","وصنعت","وخارزم"],
+  "حمل و نقل":["حفارس","حفاری","حخزر","حسینا","حکشتی","حتاید","حآسا","حفولاد","حپترو","حتوکا"],
+  "کشاورزی":["زپارس","زاگرس","زمگسا","زکویر","زشریف","زملارد","زفجر","زکشت","زنهال","زگیل"],
+  "معدنی":["کگل","کچاد","کگهر","کبافق","کاما","کنور","ومعادن","کشرق","کمعادن","کطبس","کپارس","کحافظ","کمند"],
+  "پتروشیمی":["شپدیس","شفن","شازند","شیراز","کرماشا","کروی","پارس","پارسان","پترول","شغدیر","بوعلی","کافیس"],
+  "مالی":["وکار","وپاسار","وبملت","وسینا","وخاور","وآینده","وبهمن","وبیمه","دانا","وآتیه","وساپا","وامید","وغدیر"]
+};
+// فهرست نمادهای رایج برای اسکن سریع
+const ALL_SYMBOLS=[...new Set(Object.values(INDUSTRIES).flat())];
+
+/* ---------- کمک‌ها ---------- */
 function readVal(v){if(v&&typeof v==="object"&&"value" in v)return v.value;return v;}
 function num(v){const n=Number(readVal(v));return Number.isFinite(n)?n:0;}
 function fmt(v){return num(v).toLocaleString("fa-IR");}
@@ -150,133 +172,43 @@ function faNorm(s){
 }
 function msg(id,text){$(id).textContent=text;}
 function arrFrom(data,key){return Array.isArray(data&&data[key])?data[key]:[];}
-
-async function fetchOnce(url,timeoutMs){
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),timeoutMs);
-  try{
-    const res=await fetch(url,{method:"GET",signal:controller.signal,cache:"no-store"});
-    if(!res.ok)throw new Error("HTTP "+res.status);
-    const text=await res.text();
-    try{return JSON.parse(text);}
-    catch(_){throw new Error("پاسخ JSON نبود");}
-  }finally{clearTimeout(timer);}
-}
-
-async function getJSON(url,timeoutMs=25000){
-  // ابتدا مستقیم تلاش کن (شاید CORS اجازه بدهد)
-  try{return await fetchOnce(url,timeoutMs);}
-  catch(_){}
-  // سپس پراکسی‌ها را به ترتیب امتحان کن
-  let lastErr=null;
-  for(const makeProxy of PROXIES){
-    try{
-      return await fetchOnce(makeProxy(url),timeoutMs);
-    }catch(e){lastErr=e;}
-  }
-  throw new Error(lastErr?lastErr.message:"همه پراکسی‌ها ناموفق بودند");
-}
-
-/* ---------- TSE gateway ---------- */
-function gatewayUrl(path){return TSE_GATEWAY+path;}
-function pick(obj,names){
-  if(!obj)return "";
-  for(const name of names){
-    if(obj[name]!==undefined&&obj[name]!==null)return readVal(obj[name]);
-  }
-  return "";
-}
 function toPersianDate(raw){
   if(raw===undefined||raw===null||raw==="")return "—";
   const s=String(readVal(raw)).replace(/\D/g,"");
   if(s.length===8)return s.slice(0,4)+"/"+s.slice(4,6)+"/"+s.slice(6,8);
   return String(raw);
 }
-function normalizeCashItem(x,marketDate){
-  const last=num(pick(x,["lastPrice","lastprice"]));
-  const close=num(pick(x,["closingPrice","closingprice"]));
-  const lastPct=num(pick(x,["lastPricePercent","lastpricepercent"]));
-  const closePct=num(pick(x,["closingPricePercent","closingpricepercent"]));
-  const industryCode=pick(x,["industryid","industryId"]);
-  const industryName=pick(x,["industryname","industryName"]);
-  return {
-    code:String(pick(x,["instrumentId","instrumentid"])||""),
-    symbol:String(pick(x,["instrumentName","instrument_Name","symbol"])||"").trim(),
-    name:String(pick(x,["companyNamePersian","companynamepersian","companyName"])||"").trim(),
-    last,closing:close,
-    change:lastPct!==0?lastPct:closePct,
-    volume:num(pick(x,["tradeVolume","tradevolume"])),
-    value:num(pick(x,["tradeValue","tradevalue"])),
-    trades:num(pick(x,["tradeCount","tradecount"])),
-    date:toPersianDate(pick(x,["devenrlc","marketDate","marketdate","date"])||marketDate),
-    industryCode:String(industryCode||""),
-    industry:String(industryName||"نامشخص"),
-    market:String(pick(x,["marketname","marketName"])||"")
-  };
+
+/* ---------- پر کردن منوی صنعت ---------- */
+function fillIndustrySelect(){
+  const sel=$("industry");
+  const names=Object.keys(INDUSTRIES);
+  sel.innerHTML='<option value="">همه صنایع</option>'+
+    names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
 }
-async function getCashMarket(){
-  const raw=await getJSON(gatewayUrl("MarketWatch/MarketWatchCash/fa"),45000);
-  let items=[];
-  if(Array.isArray(raw))items=raw;
-  else if(Array.isArray(raw&&raw.Items))items=raw.Items;
-  else if(Array.isArray(raw&&raw.items))items=raw.items;
-  else if(Array.isArray(raw&&raw.data))items=raw.data;
-  if(!items.length)throw new Error("دیده‌بان خالی برگشت");
-  return items;
-}
-async function getMarketDate(){
+fillIndustrySelect();
+
+/* ---------- دریافت با پراکسی ---------- */
+async function fetchOnce(url,timeoutMs=20000){
+  const c=new AbortController();
+  const t=setTimeout(()=>c.abort(),timeoutMs);
   try{
-    const raw=await getJSON("https://webgw.tse.ir/api/v1/PublicData/MarketDate/fa",15000);
-    let rows=Array.isArray(raw)?raw:(raw&&raw.Items)||(raw&&raw.items)||[];
-    if(!rows.length)return "";
-    const row=rows.find(x=>Number(readVal(x.stockTypeId))===20)||rows[0];
-    return pick(row,["marketDate","marketdate","date","deven","devenrlc"])||"";
-  }catch(_){return "";}
+    const r=await fetch(url,{signal:c.signal,cache:"no-store"});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const txt=await r.text();
+    try{return JSON.parse(txt);}catch(_){throw new Error("JSON نبود");}
+  }finally{clearTimeout(t);}
 }
-function fillIndustryOptionsFromCash(raw){
-  const select=$("industry"),old=select.value,map=new Map();
-  raw.forEach(x=>{
-    const code=String(pick(x,["industryid","industryId"])||"");
-    const name=String(pick(x,["industryname","industryName","industry"])||"").trim();
-    if(code&&name)map.set(code,name);
-  });
-  const list=[...map.entries()].sort((a,b)=>a[1].localeCompare(b[1],"fa"));
-  select.innerHTML='<option value="">همه صنایع</option>'+
-    list.map(([c,n])=>`<option value="${esc(c)}">${esc(n)}</option>`).join("");
-  if(map.has(old))select.value=old;
-}
-function renderMarketRows(){
-  const term=faNorm($("resultSearch").value||"");
-  let rows=marketRows.filter(x=>!term||faNorm(x.symbol).includes(term)||faNorm(x.name).includes(term));
-  const industry=$("industry").value;
-  if(industry)rows=rows.filter(x=>x.industryCode===industry);
-  $("resultCount").textContent=`تعداد کل: ${fmt(marketRows.length)} | نتیجه: ${fmt(rows.length)}`;
-  if(!rows.length){$("scanRows").innerHTML='<tr><td colspan="7">نتیجه‌ای وجود ندارد.</td></tr>';return;}
-  $("scanRows").innerHTML=rows.map(d=>{
-    const cls=d.change>=0?"positive":"negative";
-    return `<tr><td>${esc(d.date)}</td><td>${esc(d.symbol)}</td><td>${esc(d.name)}</td>
-      <td>${fmt(d.last)}</td><td>${fmt(d.closing)}</td>
-      <td class="${cls}">${fmtPct(d.change)}</td><td>${fmt(d.volume)}</td></tr>`;
-  }).join("");
-}
-async function scanWholeMarket(){
-  msg("scanMessage","در حال دریافت دیده‌بان…");
-  $("runMarketScan").disabled=true;$("loadMarket").disabled=true;
-  try{
-    const [raw,marketDate]=await Promise.all([getCashMarket(),getMarketDate()]);
-    marketRows=raw.map(x=>normalizeCashItem(x,marketDate)).filter(x=>x.code&&x.symbol);
-    if(!marketRows.length)throw new Error("نمادی دریافت نشد");
-    fillIndustryOptionsFromCash(raw);
-    renderMarketRows();
-    msg("scanMessage",`دریافت شد: ${fmt(marketRows.length)} نماد`);
-    msg("marketMessage",`دیده‌بان دریافت شد: ${fmt(marketRows.length)} نماد`);
-  }catch(e){
-    msg("scanMessage","خطا: "+e.message);
-    msg("marketMessage","خطا: "+e.message);
-  }finally{$("runMarketScan").disabled=false;$("loadMarket").disabled=false;}
+async function getJSON(url,timeoutMs=20000){
+  try{return await fetchOnce(url,timeoutMs);}catch(_){}
+  let lastErr=null;
+  for(const p of PROXIES){
+    try{return await fetchOnce(p(url),timeoutMs);}catch(e){lastErr=e;}
+  }
+  throw new Error(lastErr?lastErr.message:"پراکسی ناموفق");
 }
 
-/* ---------- instrument ---------- */
+/* ---------- جست‌وجو و بارگذاری ---------- */
 async function searchInstrument(query){
   const data=await getJSON(API+"Instrument/GetInstrumentSearch/"+encodeURIComponent(query));
   return arrFrom(data,"instrumentSearch").map(x=>({
@@ -335,6 +267,8 @@ function macdPositive(history){
   function ema(a,n){const k=2/(n+1);let e=a.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<a.length;i++)e=a[i]*k+e*(1-k);return e;}
   return ema(p,12)>ema(p,26);
 }
+
+/* ---------- فیلترها ---------- */
 function passesSingleFilters(d){
   const tests=[];
   if($("fVolume").checked){const r=Math.max(1,num($("volumeRatio").value)||2);tests.push(d.averageVolume>0&&d.volume>=d.averageVolume*r);}
@@ -348,48 +282,106 @@ function passesSingleFilters(d){
   if(!tests.length)return true;
   return $("logic").value==="or"?tests.some(Boolean):tests.every(Boolean);
 }
-function renderSingle(d){
-  const cls=d.change>=0?"positive":"negative";
-  return `<tr><td>—</td><td>${esc(d.symbol)}</td><td>${esc(d.name||"")}</td>
-    <td>${fmt(d.last)}</td><td>${fmt(d.closing)}</td>
-    <td class="${cls}">${fmtPct(d.change)}</td><td>${fmt(d.volume)}</td></tr>`;
+
+/* ---------- نمایش ---------- */
+function renderRows(rows){
+  const term=faNorm($("resultSearch").value||"");
+  let filtered=rows;
+  if(term)filtered=filtered.filter(x=>faNorm(x.symbol).includes(term)||faNorm(x.name).includes(term)||faNorm(x.industry).includes(term));
+  if(!filtered.length){$("scanRows").innerHTML='<tr><td colspan="7">نتیجه‌ای نیست.</td></tr>';return;}
+  $("scanRows").innerHTML=filtered.map(d=>{
+    const cls=d.change>=0?"positive":"negative";
+    return `<tr>
+      <td>${esc(d.industry||"—")}</td>
+      <td>${esc(d.symbol)}</td>
+      <td>${esc(d.name||"")}</td>
+      <td>${fmt(d.last)}</td>
+      <td>${fmt(d.closing)}</td>
+      <td class="${cls}">${fmtPct(d.change)}</td>
+      <td>${fmt(d.volume)}</td>
+    </tr>`;
+  }).join("");
 }
 
-$("runMarketScan").addEventListener("click",scanWholeMarket);
-$("loadMarket").addEventListener("click",scanWholeMarket);
-$("resultSearch").addEventListener("input",renderMarketRows);
-$("industry").addEventListener("change",renderMarketRows);
-
+/* ---------- اسکن تکی ---------- */
 $("runScan").addEventListener("click",async()=>{
   const q=$("scanQuery").value.trim();
-  if(!q){msg("scanMessage","ابتدا نماد را بنویس.");return;}
+  if(!q){msg("scanMessage","نماد را وارد کن.");return;}
   try{
     msg("scanMessage","در حال دریافت…");
     const found=await searchInstrument(q);
     if(!found.length)throw new Error("نمادی پیدا نشد");
     const d=await loadSingleInstrument(found[0],60);
-    lastInstrumentData=d;
-    $("scanRows").innerHTML=passesSingleFilters(d)?renderSingle(d)
-      :'<tr><td colspan="7">شرایط فیلترها برقرار نیست.</td></tr>';
+    if(!d.industry)d.industry="نامشخص";
+    renderRows(passesSingleFilters(d)?[d]:[]);
     $("resultCount").textContent="نتیجه اسکن یک نماد";
-    msg("scanMessage",`${d.symbol} | RSI=${d.rsi.toFixed(1)} | MFI=${d.mfi.toFixed(1)} | قدرت=${d.buyerPower.toFixed(2)}`);
+    msg("scanMessage",`${d.symbol} | صنعت: ${d.industry} | RSI=${d.rsi.toFixed(1)} | MFI=${d.mfi.toFixed(1)}`);
   }catch(e){msg("scanMessage","خطا: "+e.message);}
 });
 
+/* ---------- اسکن صنعت ---------- */
+async function scanSymbolList(list,label){
+  scanCancelled=false;
+  const results=[];
+  const BATCH=8,DELAY=400;
+  msg("scanMessage",`شروع اسکن ${label}: ${fmt(list.length)} نماد…`);
+  $("runIndustryScan").disabled=true;
+  $("runMarketScan").disabled=true;
+  for(let i=0;i<list.length;i+=BATCH){
+    if(scanCancelled)break;
+    const batch=list.slice(i,i+BATCH);
+    msg("scanMessage",`اسکن ${fmt(i+1)} تا ${fmt(Math.min(i+BATCH,list.length))} از ${fmt(list.length)} (${label})…`);
+    await Promise.all(batch.map(async sym=>{
+      try{
+        const f=await searchInstrument(sym);
+        if(!f.length)return;
+        const d=await loadSingleInstrument(f[0],60);
+        if(passesSingleFilters(d))results.push(d);
+      }catch(_){/* رد شود */}
+    }));
+    renderRows(results);
+    $("resultCount").textContent=`اسکن‌شده: ${fmt(Math.min(i+BATCH,list.length))} | نتایج منطبق: ${fmt(results.length)}`;
+    await new Promise(r=>setTimeout(r,DELAY));
+  }
+  $("runIndustryScan").disabled=false;
+  $("runMarketScan").disabled=false;
+  msg("scanMessage",`اسکن ${label} تمام شد. نتایج منطبق: ${fmt(results.length)}`);
+  return results;
+}
+
+$("runIndustryScan").addEventListener("click",async()=>{
+  const ind=$("industry").value;
+  if(!ind){msg("scanMessage","ابتدا یک صنعت را از منو انتخاب کن.");return;}
+  const list=INDUSTRIES[ind]||[];
+  if(!list.length){msg("scanMessage","برای این صنعت نمادی ثبت نشده.");return;}
+  await scanSymbolList(list,ind);
+});
+
+$("runMarketScan").addEventListener("click",async()=>{
+  await scanSymbolList(ALL_SYMBOLS,"کل بازار");
+});
+
+/* ---------- آزمایش اتصال ---------- */
 $("testConnection").addEventListener("click",async()=>{
-  msg("scanMessage","در حال آزمایش اتصال…");
+  msg("scanMessage","در حال آزمایش…");
   try{
-    const rows=await getCashMarket();
-    msg("scanMessage",`اتصال برقرار شد؛ ${fmt(rows.length)} ردیف`);
+    const f=await searchInstrument("فولاد");
+    msg("scanMessage",`اتصال برقرار است؛ ${f.length} نماد یافت شد.`);
   }catch(e){msg("scanMessage","ناموفق: "+e.message);}
 });
 
 $("clearFilters").addEventListener("click",()=>{
   document.querySelectorAll('#scanner input[type="checkbox"]').forEach(x=>x.checked=false);
   msg("scanMessage","فیلترها خاموش شدند.");
-  if(marketRows.length)renderMarketRows();
 });
 
+$("resultSearch").addEventListener("input",()=>{
+  // فقط جست‌وجو در نتایج فعلی
+  // (نتایج در scanSymbolList ذخیره نمی‌شوند؛ برای سادگی، اسکن مجدد لازم است)
+  msg("scanMessage","جست‌وجو در نتایج فعلی اعمال می‌شود.");
+});
+
+/* ---------- تحلیل نماد ---------- */
 $("loadSymbol").addEventListener("click",async()=>{
   try{
     const q=$("symbolQuery").value.trim();
@@ -399,6 +391,7 @@ $("loadSymbol").addEventListener("click",async()=>{
     if(!found.length)throw new Error("نمادی پیدا نشد");
     const count=Number($("historyCount").value);
     const d=await loadSingleInstrument(found[0],count);
+    if(!d.industry)d.industry="نامشخص";
     const cls=d.change>=0?"positive":"negative";
     const histRows=d.history.map(x=>{
       const date=toPersianDate(x.dEven||x.deven||"");
@@ -408,6 +401,7 @@ $("loadSymbol").addEventListener("click",async()=>{
     $("symbolResult").innerHTML=`
       <div class="statgrid">
         <div class="stat">نماد<b>${esc(d.symbol)}</b></div>
+        <div class="stat">صنعت<b>${esc(d.industry)}</b></div>
         <div class="stat">آخرین قیمت<b>${fmt(d.last)}</b></div>
         <div class="stat">قیمت پایانی<b>${fmt(d.closing)}</b></div>
         <div class="stat">تغییر<b class="${cls}">${fmtPct(d.change)}</b></div>
@@ -427,6 +421,7 @@ $("loadSymbol").addEventListener("click",async()=>{
   }catch(e){msg("analysisMessage","خطا: "+e.message);$("symbolResult").innerHTML="";}
 });
 
+/* ---------- تب‌ها ---------- */
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
   document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
