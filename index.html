@@ -93,7 +93,7 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
     <div class="field"><label for="resultSearch">جست‌وجو در نتایج بازار</label><input id="resultSearch" placeholder="فیلتر سریع نماد یا نام شرکت"></div>
     <p id="resultCount" class="muted">هنوز داده‌ای دریافت نشده است.</p>
     <div class="table-wrap"><table>
-    <thead><tr><th>نماد</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>درصد تغییر</th><th>حجم</th><th>RSI</th><th>قدرت خریدار</th></tr></thead>
+    <thead><tr><th>تاریخ</th><th>نماد</th><th>نام شرکت</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>درصد تغییر</th><th>حجم معاملات</th></tr></thead>
     <tbody id="scanRows"><tr><td colspan="7">هنوز اسکن انجام نشده است.</td></tr></tbody>
   </table></div></div>
 </section>
@@ -147,25 +147,38 @@ function marketWatchUrl(){
   const q=new URLSearchParams();
   q.set("market","0");
   q.set("industrialGroup","");
-  for(let i=0;i<9;i++)q.set(`paperTypes[${i}]`,String(i+1));
+  // فقط نوع اوراق سهام؛ نه صندوق‌ها و سایر اوراق
+  q.set("paperTypes[0]","1");
   q.set("showTraded","false");
   q.set("withBestLimits","false");
   q.set("hEven","0");
   q.set("RefID","0");
   return API+"ClosingPrice/GetMarketWatch?"+q.toString();
 }
+function toPersianDate(raw){
+  const s=String(raw||"");
+  if(!/^\d{8}$/.test(s))return "—";
+  return s.slice(0,4)+"/"+s.slice(4,6)+"/"+s.slice(6,8);
+}
 function normalizeMarketItem(x){
-  const instrument=x.instrument||x;
-  const code=x.insCode||instrument.insCode||x.inscode||"";
-  const symbol=x.lva||x.lVal18AFC||instrument.lVal18AFC||x.symbol||"";
-  const name=x.lvc||x.lVal30||instrument.lVal30||x.name||"";
-  const last=num(x.pDrCotVal??x.pl??x.lastPrice);
-  const close=num(x.pClosing??x.pc??x.closingPrice);
-  const yesterday=num(x.py??x.priceYesterday??x.yesterdayPrice);
-  const volume=num(x.qTotTran5J??x.qtc??x.volume);
-  const change=yesterday?((close-yesterday)/yesterday)*100:0;
-  return {code:String(code),symbol:String(symbol),name:String(name),last,closing:close,yesterday,volume,change,
-    industry:String(x.csv??x.sectorName??""),flow:x.flow??instrument.flow??""};
+  const flow=num(x.flow);
+  const close=num(x.pcl??x.pClosing);
+  const last=num(x.pdv??x.pDrCotVal);
+  const pct=num(x.pcpc);
+  return {
+    code:String(x.insCode||x.insID||""),
+    symbol:String(x.lva||"").trim(),
+    name:String(x.lvc||"").trim(),
+    last,closing:close,change:pct,
+    volume:num(x.qtj??x.qTotTran5J),
+    value:num(x.qtc??x.qTotCap),
+    trades:num(x.ztt??x.zTotTran),
+    low:num(x.pmn??x.priceMin),
+    high:num(x.pmx??x.priceMax),
+    date:toPersianDate(x.dEven),
+    flow,
+    industry:String(x.csv||"")
+  };
 }
 function marketItemMatchesFilters(d){
   const tests=[];
@@ -180,15 +193,11 @@ function renderMarketRows(){
   let rows=marketRows.filter(x=>!term||x.symbol.toLowerCase().includes(term)||x.name.toLowerCase().includes(term));
   const industry=$("industry").value;
   if(industry)rows=rows.filter(x=>x.industry===industry);
-  const enabled=[ "fVolume","fMoneyIn","fMoneyOut","fAvg","fPower","fRsi","fMfi","fMacd" ].some(id=>$(id).checked);
-  if(enabled){
-    $("scanInfo").textContent="فیلترهای پیشرفته (حجم میانگین، پول حقیقی، قدرت خریدار، RSI، MFI و MACD) برای اجرای سراسری به داده تکمیلی نیاز دارند؛ در این مرحله فقط داده دیده‌بان دریافت شده است. فیلترهای فعال هنوز روی کل بازار ارزیابی نشده‌اند.";
-  }
-  $("resultCount").textContent=`تعداد نمادهای دریافت‌شده: ${fmt(marketRows.length)} | نمایش پس از جست‌وجو: ${fmt(rows.length)}`;
+  $("resultCount").textContent=`تعداد سهام بورس و فرابورس: ${fmt(marketRows.length)} | نتیجه قابل نمایش: ${fmt(rows.length)}`;
   if(!rows.length){$("scanRows").innerHTML='<tr><td colspan="7">نتیجه‌ای وجود ندارد.</td></tr>';return;}
   $("scanRows").innerHTML=rows.map(d=>{
     const cls=d.change>=0?"positive":"negative";
-    return `<tr><td>${esc(d.symbol||"—")}</td><td>${fmt(d.last)}</td><td>${fmt(d.closing)}</td><td class="${cls}">${d.change.toFixed(2)}٪</td><td>${fmt(d.volume)}</td><td>—</td><td>—</td></tr>`;
+    return `<tr><td>${esc(d.date)}</td><td>${esc(d.symbol)}</td><td>${esc(d.name)}</td><td>${fmt(d.last)}</td><td>${fmt(d.closing)}</td><td class="${cls}">${d.change.toFixed(2)}٪</td><td>${fmt(d.volume)}</td></tr>`;
   }).join("");
 }
 async function scanWholeMarket(){
@@ -198,15 +207,15 @@ async function scanWholeMarket(){
     const raw=await getJSON(marketWatchUrl());
     const records=arrFrom(raw,"marketwatch");
     if(!records.length)throw new Error("پاسخ دریافت شد اما فهرست marketwatch خالی بود یا ساختار آن متفاوت است.");
-    marketRows=records.map(normalizeMarketItem).filter(x=>x.symbol||x.code);
+    marketRows=records.map(normalizeMarketItem).filter(x=>(x.flow===1||x.flow===2)&&x.symbol&&x.code);
     const industries=[...new Set(marketRows.map(x=>x.industry).filter(Boolean))].sort();
     const select=$("industry");
     const previous=select.value;
     select.innerHTML='<option value="">همه صنایع</option>'+industries.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");
     if(industries.includes(previous))select.value=previous;
     renderMarketRows();
-    msg("scanMessage",`اسکن دیده‌بان انجام شد؛ ${fmt(marketRows.length)} نماد دریافت شد. برای محدود کردن نتایج از کادر جست‌وجو استفاده کن.`);
-    $("scanInfo").textContent="این مرحله اطلاعات گروهی دیده‌بان را برای همه نمادهای برگشتی نمایش می‌دهد. ستون‌های RSI، MFI و قدرت خریدار در این مرحله محاسبه نشده‌اند.";
+    msg("scanMessage",`اسکن سهام بورس و فرابورس انجام شد؛ ${fmt(marketRows.length)} نماد دریافت شد. برای محدود کردن نتایج از کادر جست‌وجو استفاده کن.`);
+    $("scanInfo").textContent="فقط ردیف‌های دارای flow برابر ۱ (بورس) یا ۲ (فرابورس) و نوع اوراق سهام نمایش داده می‌شوند. تاریخ از فیلد dEven دیده‌بان گرفته شده است. اندیکاتورهای تکنیکال و داده حقیقی/حقوقی در مرحله بعد به‌صورت گروهی تکمیل می‌شوند.";
   }catch(e){
     msg("scanMessage","دریافت کل بازار ناموفق بود: "+e.message+" — ممکن است دسترسی مستقیم مرورگر به TSETMC محدود شده باشد.");
   }finally{$("runMarketScan").disabled=false;}
