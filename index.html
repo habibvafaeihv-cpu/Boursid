@@ -44,7 +44,6 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
 .mini-chart .flat{stroke:#98a2b3}
 .mini-chart .baseline{stroke:#e5e7eb;stroke-width:.6;stroke-dasharray:2 2}
 
-/* ---------- کارت نتایج ---------- */
 .results-list{display:flex;flex-direction:column;gap:12px}
 .result-card{border:1px solid #e5e7eb;border-radius:12px;padding:12px;background:#fff;display:flex;gap:12px;align-items:stretch;flex-wrap:wrap}
 .rc-chart{flex:0 0 auto;display:flex;align-items:center;justify-content:center;min-width:120px}
@@ -115,7 +114,7 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
       <button class="btn" id="testConnection">بررسی اتصال</button>
     </div>
     <div id="scanMessage" class="message">یک نماد وارد کن یا یک صنعت را انتخاب کن.</div>
-    <p id="scanInfo" class="muted">امتیازدهی ۰ تا ۱۰۰ بر اساس ترکیب سیگنال‌ها. نمودار قیمت تعدیل‌شده.</p>
+    <p id="scanInfo" class="muted">RSI و MFI با روش وایلدر (استاندارد TradingView). نمودار تعدیل‌شده (pClosing).</p>
   </div>
   <div class="card"><h3>نتایج اسکن (مرتب‌شده بر اساس امتیاز)</h3>
     <div class="field"><label for="resultSearch">جست‌وجو در نتایج</label><input id="resultSearch" placeholder="فیلتر سریع"></div>
@@ -143,7 +142,7 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
 </section>
 <section id="about" class="page">
   <h2>درباره بورسید</h2>
-  <div class="card"><p>بورسید — نسخه آزمایشی.</p></div>
+  <div class="card"><p>بورسید — نسخه آزمایشی. محاسبات RSI و MFI با روش وایلدر، نمودار تعدیل‌شده از pClosing.</p></div>
 </section>
 </main>
 <footer>بورسید — نسخه آزمایشی</footer>
@@ -222,47 +221,62 @@ async function searchInstrument(query){
   const data=await getJSON(API+"Instrument/GetInstrumentSearch/"+encodeURIComponent(query));
   return arrFrom(data,"instrumentSearch").map(x=>({code:x.insCode,symbol:x.lVal18AFC||"",name:x.lVal30||"",industry:x.sector||""})).filter(x=>x.code);
 }
-async function loadSingleInstrument(instrument,count){
-  const safeCount=Math.max(30,Number(count)||30);
-  const [priceRaw,histRaw,clientRaw]=await Promise.all([
-    getJSON(API+"ClosingPrice/GetClosingPriceInfo/"+encodeURIComponent(instrument.code)),
-    getJSON(API+"ClosingPrice/GetClosingPriceDailyList/"+encodeURIComponent(instrument.code)+"/"+safeCount),
-    getJSON(API+"ClientType/GetClientTypeHistory/"+encodeURIComponent(instrument.code))
-  ]);
-  const price=priceRaw.closingPriceInfo||priceRaw;
-  const history=arrFrom(histRaw,"closingPriceDaily");
-  const clients=arrFrom(clientRaw,"clientType");
-  const last=num(price.pDrCotVal),closing=num(price.pClosing),yesterday=num(price.priceYesterday);
-  const volumes=history.slice(0,20).map(x=>num(x.qTotTran5J));
-  const averageVolume=volumes.length?volumes.reduce((a,b)=>a+b,0)/volumes.length:0;
-  const rsi=calcRSI(history),mfi=calcMFI(history),buyerPower=calcPower(clients);
-  const realMoney=clients.length?num(clients[0].buy_I_Volume)-num(clients[0].sell_I_Volume):0;
-  const d={...instrument,last,closing,yesterday,volume:num(price.qTotTran5J),
-    change:yesterday?100*(closing-yesterday)/yesterday:0,
-    history,clients,averageVolume,rsi,mfi,buyerPower,realMoney};
-  const {score,reasons}=computeScore(d);
-  d.score=score;d.reasons=reasons;
-  return d;
-}
-function calcRSI(history,period=14){
-  const p=history.map(x=>num(x.pClosing)).filter(x=>x>0).reverse();
-  if(p.length<=period)return 0;
+
+/* ---------- RSI/MFI با روش وایلدر (دقیق) ---------- */
+function calcRSIWilder(closes,period=14){
+  if(!closes||closes.length<=period)return 0;
   let gain=0,loss=0;
-  for(let i=p.length-period;i<p.length;i++){const d=p[i]-p[i-1];if(d>0)gain+=d;else loss-=d;}
-  if(!loss)return 100;
-  return 100-100/(1+(gain/loss));
-}
-function calcMFI(history,period=14){
-  const a=history.slice(0,period+1).reverse();if(a.length<period+1)return 0;
-  let pos=0,neg=0;
-  for(let i=1;i<a.length;i++){
-    const cur=a[i],prev=a[i-1];
-    const tp=(num(cur.pClosing)+num(cur.priceMin)+num(cur.priceMax))/3;
-    const old=(num(prev.pClosing)+num(prev.priceMin)+num(prev.priceMax))/3;
-    const flow=tp*num(cur.qTotTran5J);
-    if(tp>old)pos+=flow;else if(tp<old)neg+=flow;
+  for(let i=1;i<=period;i++){
+    const d=closes[i]-closes[i-1];
+    if(d>0)gain+=d;else loss-=d;
   }
-  if(!neg)return 100;return 100-100/(1+pos/neg);
+  let avgG=gain/period,avgL=loss/period;
+  for(let i=period+1;i<closes.length;i++){
+    const d=closes[i]-closes[i-1];
+    const g=d>0?d:0,l=d<0?-d:0;
+    avgG=(avgG*(period-1)+g)/period;
+    avgL=(avgL*(period-1)+l)/period;
+  }
+  if(avgL===0)return 100;
+  const rs=avgG/avgL;
+  return 100-100/(1+rs);
+}
+function calcMFIWilder(rows,period=14){
+  if(!rows||rows.length<=period)return 0;
+  // rows قدیمی -> جدید
+  const tps=rows.map(r=>{
+    const h=num(r.priceMax),l=num(r.priceMin),c=num(r.pClosing);
+    return (h+l+c)/3;
+  });
+  const flows=rows.map(r=>num(r.qTotTran5J));
+  let pos=0,neg=0;
+  for(let i=1;i<=period;i++){
+    const t=tps[i],prev=tps[i-1],f=t*flows[i];
+    if(t>prev)pos+=f;else if(t<prev)neg+=f;
+  }
+  let avgP=pos/period,avgN=neg/period;
+  for(let i=period+1;i<rows.length;i++){
+    const t=tps[i],prev=tps[i-1],f=t*flows[i];
+    const p=t>prev?f:0,n=t<prev?f:0;
+    avgP=(avgP*(period-1)+p)/period;
+    avgN=(avgN*(period-1)+n)/period;
+  }
+  if(avgN===0)return 100;
+  const ratio=avgP/avgN;
+  return 100-100/(1+ratio);
+}
+function calcEMA(values,period){
+  const k=2/(period+1);
+  let e=values.slice(0,period).reduce((a,b)=>a+b,0)/period;
+  for(let i=period;i<values.length;i++)e=values[i]*k+e*(1-k);
+  return e;
+}
+function macdPositive(history){
+  // history: جدیدترین اول
+  if(!history||history.length<40)return false;
+  const closes=history.map(x=>num(x.pClosing)).filter(x=>x>0).reverse();
+  if(closes.length<35)return false;
+  return calcEMA(closes,12)>calcEMA(closes,26);
 }
 function calcPower(rows){
   if(!rows.length)return 0;
@@ -271,12 +285,44 @@ function calcPower(rows){
   if(!bc||!sc||!sv)return 0;
   const v=(bv/bc)/(sv/sc);return Number.isFinite(v)?v:0;
 }
-function macdPositive(history){
-  const p=history.map(x=>num(x.pClosing)).filter(Boolean).reverse();
-  if(p.length<35)return false;
-  function ema(a,n){const k=2/(n+1);let e=a.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<a.length;i++)e=a[i]*k+e*(1-k);return e;}
-  return ema(p,12)>ema(p,26);
+
+async function loadSingleInstrument(instrument,count){
+  const safeCount=Math.max(60,Number(count)||60);
+  const [priceRaw,histRaw,clientRaw]=await Promise.all([
+    getJSON(API+"ClosingPrice/GetClosingPriceInfo/"+encodeURIComponent(instrument.code)),
+    getJSON(API+"ClosingPrice/GetClosingPriceDailyList/"+encodeURIComponent(instrument.code)+"/"+safeCount),
+    getJSON(API+"ClientType/GetClientTypeHistory/"+encodeURIComponent(instrument.code))
+  ]);
+  const price=priceRaw.closingPriceInfo||priceRaw;
+  const history=arrFrom(histRaw,"closingPriceDaily"); // نزولی (جدیدترین اول)
+  const clients=arrFrom(clientRaw,"clientType");
+
+  // مقادیر روز جاری از price
+  const last=num(price.pDrCotVal),closing=num(price.pClosing),yesterday=num(price.priceYesterday);
+  const volume=num(price.qTotTran5J)||num(history[0]&&history[0].qTotTran5J);
+  const dateRaw=price.dEven||(history[0]&&history[0].dEven)||"";
+  const date=toPersianDate(dateRaw);
+
+  // میانگین حجم ۲۰ روز اخیر
+  const volumes20=history.slice(0,20).map(x=>num(x.qTotTran5J));
+  const averageVolume=volumes20.length?volumes20.reduce((a,b)=>a+b,0)/volumes20.length:0;
+
+  // RSI/MFI روی داده‌های قدیمی -> جدید (reverse)
+  const ascHistory=history.slice().reverse();
+  const closesAsc=ascHistory.map(x=>num(x.pClosing)).filter(x=>x>0);
+  const rsi=calcRSIWilder(closesAsc,14);
+  const mfi=calcMFIWilder(ascHistory,14);
+
+  const buyerPower=calcPower(clients);
+  const realMoney=clients.length?num(clients[0].buy_I_Volume)-num(clients[0].sell_I_Volume):0;
+
+  const d={...instrument,last,closing,yesterday,volume,date,history,clients,
+    averageVolume,rsi,mfi,buyerPower,realMoney};
+  const {score,reasons}=computeScore(d);
+  d.score=score;d.reasons=reasons;
+  return d;
 }
+
 function passesSingleFilters(d){
   const tests=[];
   if($("fVolume").checked){const r=Math.max(1,num($("volumeRatio").value)||2);tests.push(d.averageVolume>0&&d.volume>=d.averageVolume*r);}
@@ -292,8 +338,7 @@ function passesSingleFilters(d){
 }
 function computeScore(d){
   let score=0;const reasons=[];
-  const macd=macdPositive(d.history);
-  if(macd){score+=20;reasons.push("MACD+");}
+  if(macdPositive(d.history)){score+=20;reasons.push("MACD+");}
   if(d.realMoney>0){
     score+=15;reasons.push("ورود پول حقیقی");
     if(d.volume>0&&d.realMoney>=d.volume*0.1){score+=10;reasons.push("ورود پول قوی");}
@@ -348,13 +393,11 @@ function buildMiniChart(points){
 function metric(label,value,extra){
   return `<div class="metric"><span class="m-label">${esc(label)}</span><span class="m-value" ${extra?`style="color:${extra}"`:""}>${esc(value)}</span></div>`;
 }
-
 function buildResultCard(d){
   const cls=d.change>=0?"positive":"negative";
   const points=(d.history||[]).map(x=>num(x.pClosing)).filter(x=>x>0).reverse();
   const macd=macdPositive(d.history);
   const moneyClass=d.realMoney>0?"#159455":(d.realMoney<0?"#d92d20":"#202938");
-  const powerTxt=(d.buyerPower>=1?"":"")+d.buyerPower.toFixed(2)+" برابر";
   const volTxt=d.averageVolume>0?(d.volume/d.averageVolume).toFixed(1)+"× میانگین":fmt(d.volume);
   return `<div class="result-card">
     <div class="rc-chart">${buildMiniChart(points)}</div>
@@ -366,6 +409,7 @@ function buildResultCard(d){
         <span class="rc-score ${scoreClass(d.score)}">امتیاز ${d.score}</span>
       </div>
       <div class="rc-price-line">
+        <span>تاریخ: <b>${esc(d.date||"—")}</b></span>
         <span>آخرین: <b>${fmt(d.last)}</b></span>
         <span>پایانی: <b>${fmt(d.closing)}</b></span>
         <span class="${cls}">تغییر: <b>${fmtPct(d.change)}</b></span>
@@ -375,7 +419,7 @@ function buildResultCard(d){
         ${metric("RSI", d.rsi.toFixed(1))}
         ${metric("MFI", d.mfi.toFixed(1))}
         ${metric("ورود پول حقیقی", fmtMoney(d.realMoney), moneyClass)}
-        ${metric("قدرت خریدار", powerTxt)}
+        ${metric("قدرت خریدار", d.buyerPower.toFixed(2)+" برابر")}
         ${metric("MACD", macd?"مثبت":"منفی", macd?"#159455":"#d92d20")}
         ${metric("حجم به میانگین", volTxt)}
       </div>
@@ -394,7 +438,7 @@ function renderRows(rows){
 }
 
 async function loadChartsForResults(results,label){
-  const need=results.filter(d=>(d.history?.length||0)<60||!chartCache[d.code]);
+  const need=results.filter(d=>(d.history?.length||0)<100);
   if(!need.length)return;
   msg("scanMessage",`بارگذاری نمودارهای ${fmt(need.length)} نماد…`);
   const CONCURRENCY=10;
@@ -408,10 +452,15 @@ async function loadChartsForResults(results,label){
         if(!chartCache[d.code]){
           const histRaw=await getJSON(API+"ClosingPrice/GetClosingPriceDailyList/"+encodeURIComponent(d.code)+"/120");
           const hist=arrFrom(histRaw,"closingPriceDaily");
-          chartCache[d.code]=hist.map(x=>num(x.pClosing)).filter(x=>x>0).reverse();
+          chartCache[d.code]=hist;
         }
-        if(d.history&&d.history.length<60&&chartCache[d.code]?.length){
-          d.history=chartCache[d.code].map(p=>({pClosing:p}));
+        if(chartCache[d.code]?.length>=100&&(d.history?.length||0)<100){
+          d.history=chartCache[d.code];
+          // محاسبه مجدد RSI/MFI با تاریخچهٔ کامل
+          const asc=d.history.slice().reverse();
+          const closes=asc.map(x=>num(x.pClosing)).filter(x=>x>0);
+          d.rsi=calcRSIWilder(closes,14);
+          d.mfi=calcMFIWilder(asc,14);
         }
       }catch(_){}
       done++;
@@ -443,7 +492,7 @@ async function scanSymbolList(symbols,label){
       try{
         const f=await searchInstrument(sym);
         if(f.length){
-          const d=await loadSingleInstrument(f[0],60);
+          const d=await loadSingleInstrument(f[0],100);
           if(!d.industry)d.industry="نامشخص";
           if(passesSingleFilters(d))results.push(d);
         }
@@ -461,9 +510,7 @@ async function scanSymbolList(symbols,label){
   $("runMarketScan").disabled=false;
   renderRows(results);
   $("resultCount").textContent=`اسکن‌شده: ${fmt(done)} | نتایج منطبق: ${fmt(results.length)}`;
-  msg("scanMessage",`اسکن ${label} تمام شد. ${fmt(results.length)} نتیجه. بارگذاری نمودارها…`);
-  await loadChartsForResults(results,label);
-  msg("scanMessage",`تمام شد. ${fmt(results.length)} نتیجه با نمودار و امتیاز.`);
+  msg("scanMessage",`اسکن ${label} تمام شد. ${fmt(results.length)} نتیجه.`);
   return results;
 }
 
@@ -479,7 +526,7 @@ $("runScan").addEventListener("click",async()=>{
     currentResults=passesSingleFilters(d)?[d]:[];
     renderRows(currentResults);
     $("resultCount").textContent="نتیجه اسکن یک نماد";
-    msg("scanMessage",`${d.symbol} | امتیاز: ${d.score}`);
+    msg("scanMessage",`${d.symbol} | امتیاز: ${d.score} | RSI=${d.rsi.toFixed(1)} | MFI=${d.mfi.toFixed(1)}`);
   }catch(e){msg("scanMessage","خطا: "+e.message);}
 });
 $("runIndustryScan").addEventListener("click",async()=>{
@@ -504,6 +551,7 @@ $("clearFilters").addEventListener("click",()=>{
   msg("scanMessage","فیلترها خاموش شدند.");
 });
 $("resultSearch").addEventListener("input",()=>renderRows(currentResults));
+
 $("loadSymbol").addEventListener("click",async()=>{
   try{
     const q=$("symbolQuery").value.trim();
@@ -512,7 +560,7 @@ $("loadSymbol").addEventListener("click",async()=>{
     const f=await searchInstrument(q);
     if(!f.length)throw new Error("نمادی پیدا نشد");
     const count=Number($("historyCount").value);
-    const d=await loadSingleInstrument(f[0],count);
+    const d=await loadSingleInstrument(f[0],Math.max(100,count));
     if(!d.industry)d.industry="نامشخص";
     const cls=d.change>=0?"positive":"negative";
     const histRows=d.history.map(x=>{
@@ -527,14 +575,15 @@ $("loadSymbol").addEventListener("click",async()=>{
       <div class="statgrid">
         <div class="stat">نماد<b>${esc(d.symbol)}</b></div>
         <div class="stat">صنعت<b>${esc(d.industry)}</b></div>
+        <div class="stat">تاریخ<b>${esc(d.date||"—")}</b></div>
         <div class="stat">امتیاز<b class="score ${scoreClass(d.score)}">${d.score}</b></div>
         <div class="stat">آخرین قیمت<b>${fmt(d.last)}</b></div>
         <div class="stat">قیمت پایانی<b>${fmt(d.closing)}</b></div>
         <div class="stat">تغییر<b class="${cls}">${fmtPct(d.change)}</b></div>
         <div class="stat">حجم<b>${fmt(d.volume)}</b></div>
         <div class="stat">میانگین حجم ۲۰روزه<b>${fmt(d.averageVolume)}</b></div>
-        <div class="stat">RSI<b>${d.rsi.toFixed(2)}</b></div>
-        <div class="stat">MFI<b>${d.mfi.toFixed(2)}</b></div>
+        <div class="stat">RSI (وایلدر)<b>${d.rsi.toFixed(2)}</b></div>
+        <div class="stat">MFI (وایلدر)<b>${d.mfi.toFixed(2)}</b></div>
         <div class="stat">قدرت خریدار<b>${d.buyerPower.toFixed(2)} برابر</b></div>
         <div class="stat">خالص حقیقی<b style="color:${moneyClass}">${fmtMoney(d.realMoney)}</b></div>
         <div class="stat">MACD<b>${macd?"مثبت":"منفی"}</b></div>
