@@ -4,129 +4,116 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#ffffff">
-<title>بورسید | تحلیل تعاملی</title>
+<title>بورسید | نمودار حرفه‌ای</title>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#202938;background:#fff}
 *{box-sizing:border-box}
 body{margin:0;background:#fff}
-header{padding:18px 16px;border-bottom:1px solid #e6e9ed}
-h1{margin:0;color:#176b45;font-size:25px}
-header p{margin:8px 0 0;color:#667085;font-size:13px}
-nav{display:flex;gap:8px;overflow-x:auto;padding:12px 16px;border-bottom:1px solid #eee}
+header{padding:14px 16px;border-bottom:1px solid #e6e9ed}
+h1{margin:0;color:#176b45;font-size:22px}
+header p{margin:6px 0 0;color:#667085;font-size:12px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid #eee}
 button{font-family:inherit;cursor:pointer}
-nav button,.btn{border:1px solid #d5d9df;background:#fff;border-radius:8px;padding:10px 14px;white-space:nowrap}
+nav button,.btn{border:1px solid #d5d9df;background:#fff;border-radius:8px;padding:9px 13px;white-space:nowrap;font-size:13px}
 nav button.active,.btn.primary{background:#176b45;color:white;border-color:#176b45}
-main{max-width:1280px;margin:auto;padding:16px}
+main{max-width:1280px;margin:auto;padding:12px}
 .page{display:none}.page.active{display:block}
-h2{font-size:20px;margin:10px 0 16px}h3{font-size:16px;margin:18px 0 10px}
-.card{border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin-bottom:14px;background:#fff}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.field label{display:block;font-size:13px;margin-bottom:6px;color:#475467}
-input,select{width:100%;padding:11px;border:1px solid #d0d5dd;border-radius:8px;font-family:inherit;background:#fff}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-.muted{color:#667085;font-size:12px;line-height:1.9}
-.message{padding:10px;border-radius:8px;background:#f2f4f7;margin:12px 0;font-size:13px;line-height:1.9;overflow-wrap:anywhere}
-footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
+.card{border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin-bottom:12px;background:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.field label{display:block;font-size:12px;margin-bottom:5px;color:#475467}
+input,select{width:100%;padding:10px;border:1px solid #d0d5dd;border-radius:8px;font-family:inherit;background:#fff;font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.muted{color:#667085;font-size:12px;line-height:1.8}
+.message{padding:9px;border-radius:8px;background:#f2f4f7;margin:10px 0;font-size:12px;overflow-wrap:anywhere}
+footer{text-align:center;padding:20px;color:#98a2b3;font-size:11px}
 .positive{color:#159455}.negative{color:#d92d20}
 
-/* toolbar */
-.chart-toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0;padding:8px;border:1px solid #e5e7eb;border-radius:9px;background:#f8fafc}
-.chart-toolbar .tb-label{font-size:11px;color:#667085;margin-left:4px}
+/* chart */
+.chart-toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 10px;padding:8px;border:1px solid #e5e7eb;border-radius:9px;background:#f8fafc}
+.chart-toolbar .tb-label{font-size:11px;color:#667085;margin:0 4px}
 .chart-toolbar button{border:1px solid #d5d9df;background:#fff;border-radius:6px;padding:5px 9px;font-size:11px}
 .chart-toolbar button.active{background:#176b45;color:#fff;border-color:#176b45}
 
-.ind-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:10px 0}
-.ind-toggle{display:flex;align-items:center;gap:6px;font-size:12px;border:1px solid #e5e7eb;border-radius:8px;padding:6px 9px;background:#fff;cursor:pointer;user-select:none}
-.ind-toggle input{width:auto}
-.ind-toggle.active{border-color:#176b45;background:#f0f8f4;color:#176b45}
-
-/* chart area */
-.chart-layout{display:grid;grid-template-columns:1fr 300px;gap:12px}
-@media(max-width:900px){.chart-layout{grid-template-columns:1fr}}
-.chart-container{background:#fff;border:1px solid #e8ebef;border-radius:10px;padding:8px;position:relative;overflow:hidden;touch-action:pan-y}
-.chart-svg{display:block;width:100%;user-select:none}
+.chart-wrap{display:grid;grid-template-columns:1fr 280px;gap:10px}
+@media(max-width:900px){.chart-wrap{grid-template-columns:1fr}}
+.chart-container{background:#fff;border:1px solid #e8ebef;border-radius:10px;padding:4px;position:relative;overflow:hidden;touch-action:pan-y;direction:ltr}
+.chart-svg{display:block;width:100%;user-select:none;direction:ltr}
+.chart-svg text{direction:ltr}
 .chart-svg .grid-line{stroke:#f0f2f5;stroke-width:.5}
 .chart-svg .axis-label{font-size:9px;fill:#667085}
-.chart-svg .price-line{fill:none;stroke:#202938;stroke-width:1.6}
-.chart-svg .candle-up{fill:#159455;stroke:#159455;stroke-width:.5}
-.chart-svg .candle-down{fill:#d92d20;stroke:#d92d20;stroke-width:.5}
-.chart-svg .wick-up{stroke:#159455;stroke-width:.7}
-.chart-svg .wick-down{stroke:#d92d20;stroke-width:.7}
-.chart-svg .sma20{fill:none;stroke:#2563eb;stroke-width:1.1}
-.chart-svg .sma50{fill:none;stroke:#d97706;stroke-width:1.1}
-.chart-svg .ema12{fill:none;stroke:#059669;stroke-width:1.1}
-.chart-svg .ema26{fill:none;stroke:#dc2626;stroke-width:1.1}
-.chart-svg .bb-upper,.chart-svg .bb-lower{fill:none;stroke:#7c3aed;stroke-width:.9;stroke-dasharray:3 2}
-.chart-svg .bb-mid{fill:none;stroke:#7c3aed;stroke-width:.8}
-.chart-svg .rsi-line{fill:none;stroke:#7c3aed;stroke-width:1.2}
-.chart-svg .mfi-line{fill:none;stroke:#0891b2;stroke-width:1.2}
-.chart-svg .macd-line{fill:none;stroke:#2563eb;stroke-width:1.2}
-.chart-svg .macd-signal{fill:none;stroke:#f59e0b;stroke-width:1.2}
-.chart-svg .macd-hist-pos{fill:#86efac}
-.chart-svg .macd-hist-neg{fill:#fca5a5}
-.chart-svg .stoch-k{fill:none;stroke:#2563eb;stroke-width:1.1}
-.chart-svg .stoch-d{fill:none;stroke:#dc2626;stroke-width:1.1}
-.chart-svg .ov-line{stroke:#e5e7eb;stroke-width:.6;stroke-dasharray:3 2}
-.chart-svg .last-price{stroke:#176b45;stroke-width:.6;stroke-dasharray:2 2}
-.chart-svg .last-price-text{font-size:10px;fill:#176b45;font-weight:bold}
-.chart-svg .title{font-size:10px;fill:#475467;font-weight:bold}
-.chart-svg .vol-bar{fill:#cbd5e1}
-.chart-svg .vol-bar.up{fill:#86efac}
-.chart-svg .vol-bar.down{fill:#fca5a5}
-.chart-svg .sig-buy{fill:#159455}
-.chart-svg .sig-sell{fill:#d92d20}
-.chart-svg .sig-label{font-size:8px;fill:#fff;font-weight:bold}
+.chart-svg .candle-up{fill:#26a69a;stroke:#26a69a;stroke-width:.5}
+.chart-svg .candle-down{fill:#ef5350;stroke:#ef5350;stroke-width:.5}
+.chart-svg .wick-up{stroke:#26a69a;stroke-width:.8}
+.chart-svg .wick-down{stroke:#ef5350;stroke-width:.8}
+.chart-svg .sma{fill:none;stroke:#9c27b0;stroke-width:1.1}
+.chart-svg .sma2{fill:none;stroke:#ff9800;stroke-width:1.1}
+.chart-svg .bb-upper,.chart-svg .bb-lower{fill:none;stroke:#03a9f4;stroke-width:.8;stroke-dasharray:3 2}
+.chart-svg .bb-mid{fill:none;stroke:#03a9f4;stroke-width:.8}
+.chart-svg .vol-up{fill:#26a69a;opacity:.55}
+.chart-svg .vol-down{fill:#ef5350;opacity:.55}
+.chart-svg .rsi-line{fill:none;stroke:#673ab7;stroke-width:1.3}
+.chart-svg .mfi-line{fill:none;stroke:#673ab7;stroke-width:1.3}
+.chart-svg .macd-line{fill:none;stroke:#2196f3;stroke-width:1.2}
+.chart-svg .macd-signal{fill:none;stroke:#ff9800;stroke-width:1.2}
+.chart-svg .macd-pos{fill:#26a69a;opacity:.7}
+.chart-svg .macd-neg{fill:#ef5350;opacity:.7}
+.chart-svg .ov-line{stroke:#e0e0e0;stroke-width:.7;stroke-dasharray:3 2}
+.chart-svg .ov-bg{fill:#f3e5f5;opacity:.35}
+.chart-svg .last-price-line{stroke:#ef5350;stroke-width:.8;stroke-dasharray:2 2}
+.chart-svg .last-price-bg{fill:#ef5350}
+.chart-svg .last-price-text{font-size:10px;fill:#fff;font-weight:bold}
+.chart-svg .panel-title{font-size:11px;fill:#475467;font-weight:bold}
+.chart-svg .val-bg-rsi{fill:#7e57c2}
+.chart-svg .val-bg-mfi{fill:#7e57c2}
+.chart-svg .val-bg-macd{fill:#2196f3}
+.chart-svg .val-bg-macd-sig{fill:#ff9800}
+.chart-svg .val-bg-macd-hist{fill:#26a69a}
+.chart-svg .val-bg-vol{fill:#ef5350}
+.chart-svg .val-text{font-size:10px;fill:#fff;font-weight:bold}
+.chart-svg .price-tag{fill:#26a69a}
+.chart-svg .price-tag-text{font-size:11px;fill:#fff;font-weight:bold}
 
-/* signals panel */
+.tooltip{position:fixed;z-index:9999;background:#111827;color:#fff;font-size:11px;padding:6px 9px;border-radius:6px;pointer-events:none;white-space:nowrap;display:none;line-height:1.7;direction:rtl}
+.tooltip .tt-date{color:#9ca3af;display:block;margin-bottom:2px}
+
+.analysis-header{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.analysis-symbol{font-size:20px;font-weight:bold;color:#176b45}
+.analysis-name{font-size:12px;color:#475467}
+.analysis-industry{font-size:11px;color:#667085;background:#f2f4f7;padding:2px 9px;border-radius:99px}
+.analysis-score{font-weight:bold;font-size:16px;padding:4px 12px;border-radius:99px;background:#f2f4f7;color:#475467}
+.analysis-score.high{background:#e7f6ee;color:#159455}
+.analysis-score.mid{background:#fff4e5;color:#b54708}
+.analysis-score.low{background:#fde7e9;color:#d92d20}
+.analysis-tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px}
+.analysis-table{border:1px solid #e5e7eb;border-radius:10px;overflow:hidden}
+.analysis-table table{width:100%;border-collapse:collapse;font-size:12px}
+.analysis-table th{background:#f8fafc;padding:8px;text-align:right;color:#475467}
+.analysis-table td{padding:7px 8px;text-align:right;border-bottom:1px solid #eee}
+.analysis-table tr:last-child td{border-bottom:none}
+.analysis-table td.val{font-weight:bold;text-align:left}
+.analysis-summary{background:#f2f4f7;border-radius:10px;padding:10px;font-size:12px;line-height:1.8;margin:8px 0}
+.analysis-summary b{color:#176b45}
 .signals-panel{background:#fff;border:1px solid #e8ebef;border-radius:10px;padding:10px;max-height:800px;overflow-y:auto}
-.signals-panel h3{margin:0 0 8px;font-size:14px;color:#176b45}
-.signal-item{border:1px solid #e8ebef;border-radius:8px;padding:8px;margin-bottom:6px;font-size:11px;line-height:1.7}
+.signals-panel h3{margin:0 0 8px;font-size:13px;color:#176b45}
+.signal-item{border:1px solid #e8ebef;border-radius:8px;padding:7px;margin-bottom:5px;font-size:11px;line-height:1.6}
 .signal-item.buy{border-color:#159455;background:#f0faf4}
 .signal-item.sell{border-color:#d92d20;background:#fdf2f2}
 .signal-item.neutral{border-color:#cbd5e1;background:#f8fafc}
-.signal-item .sig-head{font-weight:bold;display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.signal-item .sig-head{font-weight:bold;display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
 .signal-item .sig-badge{font-size:9px;padding:1px 6px;border-radius:99px;background:#fff}
 .signal-item.buy .sig-badge{background:#159455;color:#fff}
 .signal-item.sell .sig-badge{background:#d92d20;color:#fff}
 .signal-item.neutral .sig-badge{background:#94a3b8;color:#fff}
 .signal-item .sig-date{font-size:9px;color:#667085}
-
-/* tooltip */
-.tooltip{position:fixed;z-index:9999;background:#111827;color:#fff;font-size:11px;padding:6px 9px;border-radius:6px;pointer-events:none;white-space:nowrap;display:none;line-height:1.7;direction:rtl}
-.tooltip .tt-date{color:#9ca3af;display:block;margin-bottom:2px}
-
-/* summary header */
-.analysis-header{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.analysis-symbol{font-size:22px;font-weight:bold;color:#176b45}
-.analysis-name{font-size:13px;color:#475467}
-.analysis-industry{font-size:12px;color:#667085;background:#f2f4f7;padding:2px 10px;border-radius:99px}
-.analysis-score{font-weight:bold;font-size:18px;padding:5px 14px;border-radius:99px;background:#f2f4f7;color:#475467}
-.analysis-score.high{background:#e7f6ee;color:#159455}
-.analysis-score.mid{background:#fff4e5;color:#b54708}
-.analysis-score.low{background:#fde7e9;color:#d92d20}
-.analysis-tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px}
-.analysis-table{border:1px solid #e5e7eb;border-radius:10px;overflow:hidden}
-.analysis-table table{width:100%;border-collapse:collapse;font-size:12px}
-.analysis-table th{background:#f8fafc;padding:9px;text-align:right;color:#475467}
-.analysis-table td{padding:8px 9px;text-align:right;border-bottom:1px solid #eee}
-.analysis-table tr:last-child td{border-bottom:none}
-.analysis-table td.val{font-weight:bold;text-align:left}
-.analysis-summary{background:#f2f4f7;border-radius:10px;padding:12px;font-size:13px;line-height:1.9;margin:10px 0}
-.analysis-summary b{color:#176b45}
-.returns-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:6px 0}
-.return-item{background:#f8fafc;border:1px solid #e8ebef;border-radius:9px;padding:8px;text-align:center}
-.return-item .r-label{font-size:10px;color:#667085}
-.return-item .r-value{font-size:14px;font-weight:bold;margin-top:3px}
 </style>
 </head>
 <body>
 <header>
   <h1>بورسید</h1>
-  <p>تحلیل تعاملی با اندیکاتور، اسیلاتور و سیگنال خودکار</p>
+  <p>نمودار حرفه‌ای با کل تاریخچه و تایم‌فریم‌های مختلف</p>
 </header>
 <nav>
-  <button class="active" data-page="analysis">تحلیل تعاملی</button>
-  <button data-page="scanner">اسکنر</button>
+  <button class="active" data-page="analysis">نمودار</button>
   <button data-page="about">درباره</button>
 </nav>
 <main>
@@ -134,15 +121,14 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
   <div class="card">
     <div class="grid">
       <div class="field"><label for="symbolQuery">نام یا نماد</label><input id="symbolQuery" placeholder="مثلاً فولاد" value="فولاد"></div>
-      <div class="field"><label for="historyCount">تعداد روزهای سابقه</label><select id="historyCount">
-        <option value="60">۶۰ روز</option>
-        <option value="120" selected>۱۲۰ روز</option>
-        <option value="180">۱۸۰ روز</option>
-        <option value="250">۲۵۰ روز</option>
+      <div class="field"><label for="tf">تایم‌فریم</label><select id="tf">
+        <option value="D" selected>روزانه</option>
+        <option value="W">هفتگی</option>
+        <option value="M">ماهانه</option>
       </select></div>
     </div>
     <div class="actions">
-      <button class="btn primary" id="loadSymbol">دریافت و تحلیل</button>
+      <button class="btn primary" id="loadSymbol">دریافت و رسم نمودار</button>
     </div>
     <div id="analysisMessage" class="message">نام نماد را وارد کن.</div>
   </div>
@@ -150,51 +136,35 @@ footer{text-align:center;padding:25px;color:#98a2b3;font-size:12px}
   <div class="card" id="chartCard" style="display:none">
     <div class="analysis-header" id="analysisHeader"></div>
     <div class="analysis-summary" id="analysisSummary"></div>
-
     <div class="chart-toolbar">
       <span class="tb-label">بازه:</span>
-      <button data-zoom="30">۱ ماه</button>
-      <button data-zoom="60">۲ ماه</button>
-      <button data-zoom="120" class="active">۴ ماه</button>
-      <button data-zoom="250">همه</button>
-      <span class="tb-label" style="margin-right:8px">نوع:</span>
-      <button data-type="candle" class="active">شمعی</button>
-      <button data-type="line">خطی</button>
-      <span class="tb-label" style="margin-right:8px">زوم:</span>
+      <button data-zoom="60">۳ ماه</button>
+      <button data-zoom="120" class="active">۶ ماه</button>
+      <button data-zoom="250">۱ سال</button>
+      <button data-zoom="500">۲ سال</button>
+      <button data-zoom="0">همه</button>
+      <span class="tb-label">نمایش:</span>
+      <button data-ind="bb" id="btnBB">BB</button>
+      <button data-ind="ma" id="btnMA">MA</button>
+      <button data-ind="volume" id="btnVol" class="active">Volume</button>
+      <button data-ind="rsi" id="btnRSI" class="active">RSI</button>
+      <button data-ind="mfi" id="btnMFI" class="active">MFI</button>
+      <button data-ind="macd" id="btnMACD" class="active">MACD</button>
+      <span class="tb-label">زوم:</span>
       <button id="zoomIn">＋</button>
       <button id="zoomOut">−</button>
       <button id="resetZoom">بازنشانی</button>
     </div>
-
-    <div class="ind-controls" id="indControls">
-      <label class="ind-toggle"><input type="checkbox" data-ind="sma20"> SMA20</label>
-      <label class="ind-toggle"><input type="checkbox" data-ind="sma50"> SMA50</label>
-      <label class="ind-toggle"><input type="checkbox" data-ind="ema12"> EMA12</label>
-      <label class="ind-toggle"><input type="checkbox" data-ind="ema26"> EMA26</label>
-      <label class="ind-toggle"><input type="checkbox" data-ind="bb"> Bollinger (20,2)</label>
-      <label class="ind-toggle active"><input type="checkbox" data-ind="rsi" checked> RSI(14)</label>
-      <label class="ind-toggle active"><input type="checkbox" data-ind="mfi" checked> MFI(14)</label>
-      <label class="ind-toggle active"><input type="checkbox" data-ind="macd" checked> MACD(12,26,9)</label>
-      <label class="ind-toggle active"><input type="checkbox" data-ind="stoch" checked> Stochastic(14,3,3)</label>
-      <label class="ind-toggle active"><input type="checkbox" data-ind="volume" checked> Volume</label>
-      <label class="ind-toggle active"><input type="checkbox" data-ind="signals" checked> علامت‌گذاری سیگنال</label>
-    </div>
-
-    <div class="chart-layout">
+    <div class="chart-wrap">
       <div class="chart-container" id="chartContainer"></div>
-      <div class="signals-panel" id="signalsPanel"><h3>سیگنال‌های فعال</h3><div class="muted">در حال بارگذاری…</div></div>
+      <div class="signals-panel" id="signalsPanel"><h3>سیگنال‌ها</h3><div class="muted">در حال بارگذاری…</div></div>
     </div>
-
     <div class="analysis-tables" id="analysisTables"></div>
   </div>
 </section>
-<section id="scanner" class="page">
-  <h2>اسکنر</h2>
-  <div class="card"><p class="muted">از نسخهٔ قبلی استفاده کن. تمرکز این نسخه روی تحلیل تعاملی است.</p></div>
-</section>
 <section id="about" class="page">
   <h2>درباره</h2>
-  <div class="card"><p class="muted">بورسید — نمودار تعاملی، اندیکاتورها و سیگنال‌های خودکار.</p></div>
+  <div class="card"><p class="muted">بورسید — نمودار حرفه‌ای با کل تاریخچه، تایم‌فریم‌های روزانه/هفتگی/ماهانه، Volume، BB، MA، RSI، MFI، MACD.</p></div>
 </section>
 </main>
 <footer>بورسید — نسخه آزمایشی</footer>
@@ -211,7 +181,9 @@ const PROXIES=[
 ];
 const $=id=>document.getElementById(id);
 let currentData=null;
-let viewState={startIdx:0,endIdx:0,chartType:"candle",zoom:120};
+let viewState={startIdx:0,endIdx:0,zoom:120};
+let indState={bb:false,ma:false,volume:true,rsi:true,mfi:true,macd:true};
+let chartState=null;
 
 /* ---------- helpers ---------- */
 function readVal(v){if(v&&typeof v==="object"&&"value" in v)return v.value;return v;}
@@ -224,9 +196,8 @@ function arrFrom(data,key){return Array.isArray(data&&data[key])?data[key]:[];}
 function toPersianDate(raw){if(raw===undefined||raw===null||raw==="")return "—";const s=String(readVal(raw)).replace(/\D/g,"");if(s.length===8)return s.slice(0,4)+"/"+s.slice(4,6)+"/"+s.slice(6,8);return String(raw);}
 
 /* ---------- fetch ---------- */
-async function fetchOnce(url,timeoutMs=12000){
-  const c=new AbortController();
-  const t=setTimeout(()=>c.abort(),timeoutMs);
+async function fetchOnce(url,timeoutMs=15000){
+  const c=new AbortController();const t=setTimeout(()=>c.abort(),timeoutMs);
   try{
     const r=await fetch(url,{signal:c.signal,cache:"no-store"});
     if(!r.ok)throw new Error("HTTP "+r.status);
@@ -234,11 +205,9 @@ async function fetchOnce(url,timeoutMs=12000){
     try{return JSON.parse(txt);}catch(_){throw new Error("JSON نبود");}
   }finally{clearTimeout(t);}
 }
-async function getJSON(url,timeoutMs=12000){
+async function getJSON(url,timeoutMs=15000){
   try{return await fetchOnce(url,timeoutMs);}catch(_){}
-  for(const p of PROXIES){
-    try{return await fetchOnce(p(url),timeoutMs);}catch(e){}
-  }
+  for(const p of PROXIES){try{return await fetchOnce(p(url),timeoutMs);}catch(e){}}
   throw new Error("پراکسی ناموفق");
 }
 async function searchInstrument(query){
@@ -246,7 +215,7 @@ async function searchInstrument(query){
   return arrFrom(data,"instrumentSearch").map(x=>({code:x.insCode,symbol:x.lVal18AFC||"",name:x.lVal30||"",industry:x.sector||""})).filter(x=>x.code);
 }
 async function loadSingleInstrument(instrument,count){
-  const safeCount=Math.max(100,Number(count)||100);
+  const safeCount=Math.max(500,Number(count)||1000);
   const [priceRaw,histRaw,clientRaw]=await Promise.all([
     getJSON(API+"ClosingPrice/GetClosingPriceInfo/"+encodeURIComponent(instrument.code)),
     getJSON(API+"ClosingPrice/GetClosingPriceDailyList/"+encodeURIComponent(instrument.code)+"/"+safeCount),
@@ -263,7 +232,7 @@ async function loadSingleInstrument(instrument,count){
   return {...instrument,last,closing,yesterday,volume,date:toPersianDate(dateRaw),history,clients,realMoney,buyerPower};
 }
 
-/* ---------- indicators (ascending arrays) ---------- */
+/* ---------- indicators ---------- */
 function sma(vals,n){
   const out=new Array(vals.length).fill(null);let sum=0;
   for(let i=0;i<vals.length;i++){sum+=vals[i];if(i>=n)sum-=vals[i-n];if(i>=n-1)out[i]=sum/n;}
@@ -311,128 +280,61 @@ function bollinger(vals,n=20,k=2){
   }
   return {mid,upper:up,lower:lo};
 }
-function stochastic(highs,lows,closes,n=14,kSm=3,dSm=3){
-  const raw=new Array(closes.length).fill(null);
-  for(let i=n-1;i<closes.length;i++){
-    let hh=-Infinity,ll=Infinity;
-    for(let j=i-n+1;j<=i;j++){if(highs[j]>hh)hh=highs[j];if(lows[j]<ll)ll=lows[j];}
-    raw[i]=hh-ll===0?50:((closes[i]-ll)/(hh-ll))*100;
-  }
-  const rawF=raw.map(v=>v===null?50:v);
-  const k=sma(rawF,kSm).map((v,i)=>raw[i]===null?null:v);
-  const kF=k.map(v=>v===null?50:v);
-  const d=sma(kF,dSm).map((v,i)=>k[i]===null?null:v);
-  return {k,d};
-}
 
-/* ---------- signal detection ---------- */
-function detectSignals(d){
-  const h=d.history;
-  const n=h.length;
-  if(n<30)return [];
-  const closes=h.map(x=>num(x.pClosing));
-  const highs=h.map(x=>num(x.priceMax)||num(x.pClosing));
-  const lows=h.map(x=>num(x.priceMin)||num(x.pClosing));
-  const vols=h.map(x=>num(x.qTotTran5J));
-  const dates=h.map(x=>toPersianDate(x.dEven||x.deven||""));
-  const tps=h.map((x,i)=>(highs[i]+lows[i]+closes[i])/3);
-
-  const rsi=rsiWilder(closes,14);
-  const mfi=mfiWilder(tps,vols,14);
-  const {macdLine,signalLine,hist}=macd(closes,12,26,9);
-  const sma20=sma(closes,20);
-  const sma50=sma(closes,50);
-  const bb=bollinger(closes,20,2);
-  const stoch=stochastic(highs,lows,closes,14,3,3);
-  const vol20=sma(vols,20);
-
-  const signals=[];
-  const last=i=>n-1-i;
-  const push=(type,title,desc,index)=>{
-    signals.push({type,title,desc,date:dates[index],index});
+/* ---------- تایم‌فریم ---------- */
+function resampleHistory(history,tf){
+  if(tf==="D")return history.slice();
+  const getKey=(d)=>{
+    const s=String(d||"").replace(/\D/g,"");
+    if(s.length<8)return s;
+    const y=s.slice(0,4),m=s.slice(4,6);
+    if(tf==="M")return y+m;
+    // W: هفته از روز ۱
+    const day=Number(s.slice(6,8));
+    const week=Math.floor((day-1)/7)+1;
+    return y+m+"W"+week;
   };
-  // MACD crosses
-  const li=last(0),pi=last(1);
-  if(macdLine[li]!==null&&signalLine[li]!==null&&macdLine[pi]!==null&&signalLine[pi]!==null){
-    const cNow=macdLine[li]-signalLine[li],cPrev=macdLine[pi]-signalLine[pi];
-    if(cPrev<=0&&cNow>0)push("buy","کراس صعودی MACD","خط MACD از سیگنال بالا زد",li);
-    else if(cPrev>=0&&cNow<0)push("sell","کراس نزولی MACD","خط MACD از سیگنال پایین آمد",li);
-    else if(cNow>0)push("neutral","MACD مثبت","خط MACD بالای سیگنال است",li);
-    else push("neutral","MACD منفی","خط MACD زیر سیگنال است",li);
+  const map=new Map();
+  for(const row of history){
+    const k=getKey(row.dEven);
+    if(!map.has(k)){
+      map.set(k,{...row,_first:true,_last:true});
+    }else{
+      const prev=map.get(k);
+      const o=num(row.priceFirst)||num(row.pClosing);
+      prev.priceFirst=num(prev.priceFirst)||num(prev.pClosing);
+      prev.pClosing=num(row.pClosing);
+      prev.priceMax=Math.max(num(prev.priceMax)||0,num(row.priceMax)||num(row.pClosing));
+      prev.priceMin=Math.min(num(prev.priceMin)||Infinity,num(row.priceMin)||num(row.pClosing));
+      prev.qTotTran5J=num(prev.qTotTran5J)+num(row.qTotTran5J);
+      prev.dEven=row.dEven;
+    }
   }
-  // RSI
-  if(rsi[li]!==null){
-    const v=rsi[li],vp=rsi[pi];
-    if(v>=70)push("sell","RSI اشباع خرید",`RSI=${v.toFixed(1)} — احتمال اصلاح`,li);
-    else if(v<=30)push("buy","RSI اشباع فروش",`RSI=${v.toFixed(1)} — احتمال بازگشت`,li);
-    else if(vp<50&&v>=50)push("buy","RSI عبور از ۵۰",`RSI از ۵۰ بالا زد (${v.toFixed(1)})`,li);
-    else if(vp>50&&v<=50)push("sell","RSI افت زیر ۵۰",`RSI به زیر ۵۰ رفت (${v.toFixed(1)})`,li);
-    else push("neutral","RSI متعادل",`RSI=${v.toFixed(1)}`,li);
-  }
-  // MFI
-  if(mfi[li]!==null){
-    const v=mfi[li],vp=mfi[pi];
-    if(v>=80)push("sell","MFI اشباع خرید",`MFI=${v.toFixed(1)}`,li);
-    else if(v<=20)push("buy","MFI اشباع فروش",`MFI=${v.toFixed(1)}`,li);
-    else if(vp<50&&v>=50)push("buy","MFI عبور از ۵۰",`MFI از ۵۰ بالا زد (${v.toFixed(1)})`,li);
-    else if(vp>50&&v<=50)push("sell","MFI افت زیر ۵۰",`MFI به زیر ۵۰ رفت (${v.toFixed(1)})`,li);
-  }
-  // SMA crosses
-  if(sma20[li]!==null&&sma20[pi]!==null){
-    if(closes[pi]<=sma20[pi]&&closes[li]>sma20[li])push("buy","عبور قیمت از SMA20","قیمت بالای میانگین ۲۰ روزه",li);
-    else if(closes[pi]>=sma20[pi]&&closes[li]<sma20[li])push("sell","افت قیمت زیر SMA20","قیمت زیر میانگین ۲۰ روزه",li);
-  }
-  if(sma50[li]!==null&&sma50[pi]!==null){
-    if(sma20[li]!==null&&sma20[pi]!==null&&sma20[pi]<=sma50[pi]&&sma20[li]>sma50[li])push("buy","کراس طلایی","SMA20 از SMA50 بالا زد",li);
-    else if(sma20[li]!==null&&sma20[pi]!==null&&sma20[pi]>=sma50[pi]&&sma20[li]<sma50[li])push("sell","کراس مرگ","SMA20 از SMA50 پایین آمد",li);
-  }
-  // Bollinger
-  if(bb.upper[li]!==null){
-    if(closes[li]>bb.upper[li])push("sell","برخورد با باند بالای بولینگر","قیمت بالاتر از باند بالایی — احتمال اشباع",li);
-    else if(closes[li]<bb.lower[li])push("buy","برخورد با باند پایین بولینگر","قیمت پایین‌تر از باند پایینی — احتمال برگشت",li);
-  }
-  // Stochastic
-  if(stoch.k[li]!==null&&stoch.d[li]!==null&&stoch.k[pi]!==null&&stoch.d[pi]!==null){
-    if(stoch.k[pi]<stoch.d[pi]&&stoch.k[li]>stoch.d[li]&&stoch.k[li]<30)push("buy","کراس صعودی Stochastic در ناحیهٔ فروش","K از D بالا زد",li);
-    else if(stoch.k[pi]>stoch.d[pi]&&stoch.k[li]<stoch.d[li]&&stoch.k[li]>70)push("sell","کراس نزولی Stochastic در ناحیهٔ خرید","K از D پایین آمد",li);
-  }
-  // Volume
-  if(vol20[li]!==null&&vols[li]>vol20[li]*2)push("neutral","حجم مشکوک",`حجم ${(vols[li]/vol20[li]).toFixed(1)}× میانگین ۲۰ روزه`,li);
-  // Support/Resistance
-  const recent30=closes.slice(-30);
-  const support=Math.min(...recent30),resistance=Math.max(...recent30);
-  if(closes[li]>=resistance*0.98)push("neutral","نزدیک مقاومت ۳۰ روزه",`مقاومت: ${fmt(resistance,0)}`,li);
-  if(closes[li]<=support*1.02)push("neutral","نزدیک حمایت ۳۰ روزه",`حمایت: ${fmt(support,0)}`,li);
-
-  return signals;
+  return [...map.values()];
 }
 
 /* ---------- chart draw ---------- */
-const PAD={left:55,right:15,top:20,bottom:20};
-const PRICE_H=300;
-const PANEL_H=100;
+const PAD={left:8,right:64,top:12,bottom:20};
+const PRICE_H=320;
+const PANEL_H=110;
 
-function getOpts(){
-  const o={};
-  document.querySelectorAll('#indControls input[data-ind]').forEach(cb=>o[cb.dataset.ind]=cb.checked);
-  return o;
-}
 function drawChart(){
   if(!currentData)return;
   const d=currentData;
-  const opts=getOpts();
-  const fullH=d.history;
+  const tf=$("tf").value;
+  const fullH=resampleHistory(d.history,tf);
   const n=fullH.length;
   if(n<2){$("chartContainer").innerHTML='<div class="muted">داده کافی نیست</div>';return;}
 
-  // تعیین بازهٔ نمایش
-  let endIdx=Math.min(n,viewState.endIdx>0?viewState.endIdx:n);
-  let startIdx=Math.max(0,viewState.startIdx);
+  // بازه
+  let endIdx=viewState.endIdx>0?viewState.endIdx:n;
+  let startIdx=viewState.startIdx;
   if(!startIdx&&!viewState.endIdx){
-    startIdx=Math.max(0,n-viewState.zoom);
+    const z=viewState.zoom||120;
+    startIdx=z===0?0:Math.max(0,n-z);
     endIdx=n;
   }
-  if(endIdx-startIdx<10){endIdx=Math.min(n,startIdx+10);}
+  if(endIdx-startIdx<10)endIdx=Math.min(n,startIdx+10);
 
   const history=fullH.slice(startIdx,endIdx);
   const N=history.length;
@@ -444,198 +346,217 @@ function drawChart(){
   const dates=history.map(x=>toPersianDate(x.dEven||x.deven||""));
   const tps=history.map((x,i)=>(highs[i]+lows[i]+closes[i])/3);
 
-  // اندیکاتورها را روی کل سری حساب کن بعد slice کن (برای دقت)
-  function fullSeries(fn){const arr=fn(fullH);return arr.slice(startIdx,endIdx);}
+  // اندیکاتور روی کل سری
   const allCloses=fullH.map(x=>num(x.pClosing));
   const allHighs=fullH.map(x=>num(x.priceMax)||num(x.pClosing));
   const allLows=fullH.map(x=>num(x.priceMin)||num(x.pClosing));
   const allVols=fullH.map(x=>num(x.qTotTran5J));
   const allTps=fullH.map((x,i)=>(allHighs[i]+allLows[i]+allCloses[i])/3);
-  const sma20=fullSeries(()=>sma(allCloses,20));
-  const sma50=fullSeries(()=>sma(allCloses,50));
-  const e12=fullSeries(()=>ema(allCloses,12));
-  const e26=fullSeries(()=>ema(allCloses,26));
-  const rsiArr=fullSeries(()=>rsiWilder(allCloses,14));
-  const mfiArr=fullSeries(()=>mfiWilder(allTps,allVols,14));
+  const slice=arr=>arr.slice(startIdx,endIdx);
+  const sma20=slice(sma(allCloses,20));
+  const sma50=slice(sma(allCloses,50));
+  const rsiArr=slice(rsiWilder(allCloses,14));
+  const mfiArr=slice(mfiWilder(allTps,allVols,14));
   const macdAll=macd(allCloses,12,26,9);
-  const macdLine=macdAll.macdLine.slice(startIdx,endIdx);
-  const signalLine=macdAll.signalLine.slice(startIdx,endIdx);
-  const histArr=macdAll.hist.slice(startIdx,endIdx);
+  const macdLine=slice(macdAll.macdLine);
+  const signalLine=slice(macdAll.signalLine);
+  const histArr=slice(macdAll.hist);
   const bbAll=bollinger(allCloses,20,2);
-  const bbUp=bbAll.upper.slice(startIdx,endIdx);
-  const bbLo=bbAll.lower.slice(startIdx,endIdx);
-  const bbMid=bbAll.mid.slice(startIdx,endIdx);
-  const stochAll=stochastic(allHighs,allLows,allCloses,14,3,3);
-  const stochK=stochAll.k.slice(startIdx,endIdx);
-  const stochD=stochAll.d.slice(startIdx,endIdx);
-  const signals=opts.signals?detectSignals(d):[];
+  const bbUp=slice(bbAll.upper),bbLo=slice(bbAll.lower),bbMid=slice(bbAll.mid);
 
   const panels=[];
-  if(opts.rsi)panels.push("rsi");
-  if(opts.mfi)panels.push("mfi");
-  if(opts.macd)panels.push("macd");
-  if(opts.stoch)panels.push("stoch");
-  if(opts.volume)panels.push("volume");
+  if(indState.volume)panels.push("volume");
+  if(indState.rsi)panels.push("rsi");
+  if(indState.mfi)panels.push("mfi");
+  if(indState.macd)panels.push("macd");
 
-  const totalW=Math.max(700,N*8+2*PAD.left);
-  const totalH=PAD.top+PRICE_H+panels.length*(PANEL_H+10)+PAD.bottom;
+  // ابعاد
+  const totalW=Math.max(800,N*9+2*PAD.left+PAD.right);
+  const totalH=PAD.top+PRICE_H+panels.length*(PANEL_H+16)+PAD.bottom;
   const chartW=totalW-PAD.left-PAD.right;
 
+  // مقیاس قیمت
   let pMin=Math.min(...lows),pMax=Math.max(...highs);
-  if(opts.bb){bbUp.forEach(v=>{if(v!==null&&v>pMax)pMax=v;});bbLo.forEach(v=>{if(v!==null&&v<pMin)pMin=v;});}
+  if(indState.bb){bbUp.forEach(v=>{if(v!==null&&v>pMax)pMax=v;});bbLo.forEach(v=>{if(v!==null&&v<pMin)pMin=v;});}
   const pRange=(pMax-pMin)||1;
   const yP=p=>PAD.top+PRICE_H-((p-pMin)/pRange)*PRICE_H;
   const xI=i=>PAD.left+(i/(N-1))*chartW;
 
   let svg=`<svg class="chart-svg" viewBox="0 0 ${totalW} ${totalH}" preserveAspectRatio="none" id="mainSvg">`;
 
-  // grid + محور قیمت
-  for(let g=0;g<=4;g++){
-    const y=PAD.top+(g/4)*PRICE_H;
-    const p=pMax-(g/4)*pRange;
+  // grid + محور راست
+  for(let g=0;g<=5;g++){
+    const y=PAD.top+(g/5)*PRICE_H;
+    const p=pMax-(g/5)*pRange;
     svg+=`<line class="grid-line" x1="${PAD.left}" y1="${y}" x2="${totalW-PAD.right}" y2="${y}"/>`;
-    svg+=`<text class="axis-label" x="${PAD.left-4}" y="${y+3}" text-anchor="end">${fmt(p,0)}</text>`;
+    svg+=`<text class="axis-label" x="${totalW-PAD.right+4}" y="${y+3}">${fmt(p,0)}</text>`;
   }
 
-  // خط قیمت آخر
-  svg+=`<line class="last-price" x1="${PAD.left}" y1="${yP(closes[N-1])}" x2="${totalW-PAD.right}" y2="${yP(closes[N-1])}"/>`;
-  svg+=`<text class="last-price-text" x="${totalW-PAD.right-2}" y="${yP(closes[N-1])-4}" text-anchor="end">${fmt(closes[N-1],0)}</text>`;
-
-  // قیمت یا شمعی
-  if(viewState.chartType==="line"){
-    const pts=closes.map((p,i)=>`${xI(i)},${yP(p)}`).join(" ");
-    svg+=`<polyline class="price-line" points="${pts}"/>`;
-  }else{
-    const bw=Math.max(2,chartW/N*0.6);
-    for(let i=0;i<N;i++){
-      const x=xI(i);
-      const o=opens[i],c=closes[i],h=highs[i],l=lows[i];
-      const up=c>=o;
-      const yO=yP(o),yC=yP(c),yH=yP(h),yL=yP(l);
-      svg+=`<line class="${up?"wick-up":"wick-down"}" x1="${x}" y1="${yH}" x2="${x}" y2="${yL}"/>`;
-      const top=Math.min(yO,yC),bot=Math.max(yO,yC);
-      const hh=Math.max(1,bot-top);
-      svg+=`<rect class="${up?"candle-up":"candle-down"}" x="${x-bw/2}" y="${top}" width="${bw}" height="${hh}"/>`;
-    }
+  // شمعی
+  const bw=Math.max(2,chartW/N*0.6);
+  for(let i=0;i<N;i++){
+    const x=xI(i);
+    const o=opens[i],c=closes[i],h=highs[i],l=lows[i];
+    const up=c>=o;
+    const yO=yP(o),yC=yP(c),yH=yP(h),yL=yP(l);
+    svg+=`<line class="${up?"wick-up":"wick-down"}" x1="${x}" y1="${yH}" x2="${x}" y2="${yL}"/>`;
+    const top=Math.min(yO,yC),bot=Math.max(yO,yC);
+    const hh=Math.max(1,bot-top);
+    svg+=`<rect class="${up?"candle-up":"candle-down"}" x="${x-bw/2}" y="${top}" width="${bw}" height="${hh}"/>`;
   }
 
-  // overlay lines
+  // MA و BB
   function line(arr,cls){
     const pts=[];arr.forEach((v,i)=>{if(v!==null)pts.push(`${xI(i)},${yP(v)}`);});
     if(pts.length>1)svg+=`<polyline class="${cls}" points="${pts.join(" ")}"/>`;
   }
-  if(opts.sma20)line(sma20,"sma20");
-  if(opts.sma50)line(sma50,"sma50");
-  if(opts.ema12)line(e12,"ema12");
-  if(opts.ema26)line(e26,"ema26");
-  if(opts.bb){line(bbUp,"bb-upper");line(bbMid,"bb-mid");line(bbLo,"bb-lower");}
+  if(indState.ma){line(sma20,"sma");line(sma50,"sma2");}
+  if(indState.bb){line(bbUp,"bb-upper");line(bbMid,"bb-mid");line(bbLo,"bb-lower");}
 
-  // signal markers
-  if(opts.signals){
-    signals.forEach(s=>{
-      if(s.index<startIdx||s.index>=endIdx)return;
-      const i=s.index-startIdx;
-      const x=xI(i);
-      const y=s.type==="buy"?yP(lows[i])+8:yP(highs[i])-8;
-      const cls=s.type==="buy"?"sig-buy":(s.type==="sell"?"sig-sell":"sig-buy");
-      const label=s.type==="buy"?"B":(s.type==="sell"?"S":"•");
-      const r=7;
-      svg+=`<circle class="${cls}" cx="${x}" cy="${y}" r="${r}" opacity="0.9"/>`;
-      svg+=`<text class="sig-label" x="${x}" y="${y+3}" text-anchor="middle">${label}</text>`;
-    });
-  }
+  // قیمت آخر (خط‌چین + برچسب قرمز مثل تصویر)
+  const lastPrice=closes[N-1];
+  const ly=yP(lastPrice);
+  svg+=`<line class="last-price-line" x1="${PAD.left}" y1="${ly}" x2="${totalW-PAD.right}" y2="${ly}"/>`;
+  svg+=`<rect class="last-price-bg" x="${totalW-PAD.right}" y="${ly-9}" width="${PAD.right-4}" height="18" rx="2"/>`;
+  svg+=`<text class="last-price-text" x="${totalW-PAD.right+4}" y="${ly+4}">${fmt(lastPrice,0)}</text>`;
 
-  // panels
-  let curY=PAD.top+PRICE_H+10;
+  // پنل‌ها
+  let curY=PAD.top+PRICE_H+12;
   for(const p of panels){
+    // پس‌زمینهٔ پنل
+    const panelTop=curY+2,panelBottom=curY+PANEL_H-2;
     svg+=`<line class="grid-line" x1="${PAD.left}" y1="${curY}" x2="${totalW-PAD.right}" y2="${curY}"/>`;
+
+    if(p==="volume"){
+      svg+=`<text class="panel-title" x="${PAD.left+4}" y="${curY+14}">Volume</text>`;
+      const vMax=Math.max(...volumes,1);
+      const bWidth=Math.max(1,chartW/N*0.7);
+      for(let i=0;i<N;i++){
+        const v=volumes[i];
+        const h=(v/vMax)*(PANEL_H-30);
+        const x=xI(i)-bWidth/2;
+        const up=closes[i]>=opens[i];
+        svg+=`<rect class="${up?"vol-up":"vol-down"}" x="${x}" y="${curY+PANEL_H-h-4}" width="${bWidth}" height="${h}"/>`;
+      }
+      const lv=volumes[N-1];
+      svg+=`<rect class="val-bg-vol" x="${totalW-PAD.right}" y="${curY+PANEL_H-24}" width="${PAD.right-4}" height="18" rx="2"/>`;
+      svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${curY+PANEL_H-11}">${fmt(lv,0)}</text>`;
+    }
     if(p==="rsi"){
-      svg+=`<text class="title" x="${PAD.left}" y="${curY+12}">RSI(14)</text>`;
-      [20,50,80].forEach(lv=>{const y=curY+16+(1-lv/100)*(PANEL_H-20);svg+=`<line class="ov-line" x1="${PAD.left}" y1="${y}" x2="${totalW-PAD.right}" y2="${y}"/>`;});
-      const pts=[];rsiArr.forEach((v,i)=>{if(v!==null)pts.push(`${xI(i)},${curY+16+(1-v/100)*(PANEL_H-20)}`);});
+      svg+=`<text class="panel-title" x="${PAD.left+4}" y="${curY+14}">RSI</text>`;
+      [20,50,80].forEach(lv=>{
+        const y=curY+18+(1-lv/100)*(PANEL_H-26);
+        svg+=`<line class="ov-line" x1="${PAD.left}" y1="${y}" x2="${totalW-PAD.right}" y2="${y}"/>`;
+      });
+      const pts=[];rsiArr.forEach((v,i)=>{if(v!==null)pts.push(`${xI(i)},${curY+18+(1-v/100)*(PANEL_H-26)}`);});
       if(pts.length)svg+=`<polyline class="rsi-line" points="${pts.join(" ")}"/>`;
+      const lv=rsiArr[N-1];
+      if(lv!==null){
+        const y=curY+18+(1-lv/100)*(PANEL_H-26);
+        svg+=`<rect class="val-bg-rsi" x="${totalW-PAD.right}" y="${y-9}" width="${PAD.right-4}" height="18" rx="2"/>`;
+        svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${y+4}">${lv.toFixed(2)}</text>`;
+      }
+      // برچسب 100/75/50/25/0 سمت راست
+      [0,25,50,75,100].forEach(lv=>{
+        const y=curY+18+(1-lv/100)*(PANEL_H-26);
+        svg+=`<text class="axis-label" x="${totalW-PAD.right+4}" y="${y+3}">${lv}</text>`;
+      });
     }
     if(p==="mfi"){
-      svg+=`<text class="title" x="${PAD.left}" y="${curY+12}">MFI(14)</text>`;
-      [20,50,80].forEach(lv=>{const y=curY+16+(1-lv/100)*(PANEL_H-20);svg+=`<line class="ov-line" x1="${PAD.left}" y1="${y}" x2="${totalW-PAD.right}" y2="${y}"/>`;});
-      const pts=[];mfiArr.forEach((v,i)=>{if(v!==null)pts.push(`${xI(i)},${curY+16+(1-v/100)*(PANEL_H-20)}`);});
+      svg+=`<text class="panel-title" x="${PAD.left+4}" y="${curY+14}">MFI</text>`;
+      [20,50,80].forEach(lv=>{
+        const y=curY+18+(1-lv/100)*(PANEL_H-26);
+        svg+=`<line class="ov-line" x1="${PAD.left}" y1="${y}" x2="${totalW-PAD.right}" y2="${y}"/>`;
+      });
+      const pts=[];mfiArr.forEach((v,i)=>{if(v!==null)pts.push(`${xI(i)},${curY+18+(1-v/100)*(PANEL_H-26)}`);});
       if(pts.length)svg+=`<polyline class="mfi-line" points="${pts.join(" ")}"/>`;
+      const lv=mfiArr[N-1];
+      if(lv!==null){
+        const y=curY+18+(1-lv/100)*(PANEL_H-26);
+        svg+=`<rect class="val-bg-mfi" x="${totalW-PAD.right}" y="${y-9}" width="${PAD.right-4}" height="18" rx="2"/>`;
+        svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${y+4}">${lv.toFixed(2)}</text>`;
+      }
+      [0,25,50,75,100].forEach(lv=>{
+        const y=curY+18+(1-lv/100)*(PANEL_H-26);
+        svg+=`<text class="axis-label" x="${totalW-PAD.right+4}" y="${y+3}">${lv}</text>`;
+      });
     }
     if(p==="macd"){
-      svg+=`<text class="title" x="${PAD.left}" y="${curY+12}">MACD(12,26,9)</text>`;
+      svg+=`<text class="panel-title" x="${PAD.left+4}" y="${curY+14}">MACD</text>`;
       const all=[...macdLine,...signalLine].filter(v=>v!==null);
       const mMax=Math.max(...all,0.0001),mMin=Math.min(...all,-0.0001);
       const mR=(mMax-mMin)||1;
-      const yM=v=>curY+16+((mMax-v)/mR)*(PANEL_H-20);
+      const yM=v=>curY+18+((mMax-v)/mR)*(PANEL_H-26);
       svg+=`<line class="ov-line" x1="${PAD.left}" y1="${yM(0)}" x2="${totalW-PAD.right}" y2="${yM(0)}"/>`;
-      const bw=Math.max(1,chartW/N*0.5);
-      histArr.forEach((v,i)=>{if(v===null)return;const y1=yM(v),y2=yM(0);const x=xI(i)-bw/2;const h=Math.abs(y2-y1);svg+=`<rect class="${v>=0?"macd-hist-pos":"macd-hist-neg"}" x="${x}" y="${Math.min(y1,y2)}" width="${bw}" height="${h}"/>`;});
+      const bwd=Math.max(1,chartW/N*0.5);
+      histArr.forEach((v,i)=>{
+        if(v===null)return;
+        const y1=yM(v),y2=yM(0);
+        const x=xI(i)-bwd/2;
+        const h=Math.abs(y2-y1);
+        svg+=`<rect class="${v>=0?"macd-pos":"macd-neg"}" x="${x}" y="${Math.min(y1,y2)}" width="${bwd}" height="${h}"/>`;
+      });
       const mL=[];macdLine.forEach((v,i)=>{if(v!==null)mL.push(`${xI(i)},${yM(v)}`);});
       if(mL.length)svg+=`<polyline class="macd-line" points="${mL.join(" ")}"/>`;
       const sL=[];signalLine.forEach((v,i)=>{if(v!==null)sL.push(`${xI(i)},${yM(v)}`);});
       if(sL.length)svg+=`<polyline class="macd-signal" points="${sL.join(" ")}"/>`;
+      // برچسب‌های MACD مثل تصویر (سه برچسب)
+      const mNow=macdLine[N-1],sNow=signalLine[N-1],hNow=histArr[N-1];
+      if(mNow!==null){
+        svg+=`<rect class="val-bg-macd" x="${totalW-PAD.right}" y="${curY+26}" width="${PAD.right-4}" height="16" rx="2"/>`;
+        svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${curY+38}">${mNow.toFixed(0)}</text>`;
+      }
+      if(sNow!==null){
+        svg+=`<rect class="val-bg-macd-sig" x="${totalW-PAD.right}" y="${curY+46}" width="${PAD.right-4}" height="16" rx="2"/>`;
+        svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${curY+58}">${sNow.toFixed(0)}</text>`;
+      }
+      if(hNow!==null){
+        svg+=`<rect class="val-bg-macd-hist" x="${totalW-PAD.right}" y="${curY+66}" width="${PAD.right-4}" height="16" rx="2"/>`;
+        svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${curY+78}">${hNow.toFixed(0)}</text>`;
+      }
     }
-    if(p==="stoch"){
-      svg+=`<text class="title" x="${PAD.left}" y="${curY+12}">Stochastic(14,3,3)</text>`;
-      [20,50,80].forEach(lv=>{const y=curY+16+(1-lv/100)*(PANEL_H-20);svg+=`<line class="ov-line" x1="${PAD.left}" y1="${y}" x2="${totalW-PAD.right}" y2="${y}"/>`;});
-      const kp=[],dp=[];
-      stochK.forEach((v,i)=>{if(v!==null)kp.push(`${xI(i)},${curY+16+(1-v/100)*(PANEL_H-20)}`);});
-      stochD.forEach((v,i)=>{if(v!==null)dp.push(`${xI(i)},${curY+16+(1-v/100)*(PANEL_H-20)}`);});
-      if(kp.length)svg+=`<polyline class="stoch-k" points="${kp.join(" ")}"/>`;
-      if(dp.length)svg+=`<polyline class="stoch-d" points="${dp.join(" ")}"/>`;
-    }
-    if(p==="volume"){
-      svg+=`<text class="title" x="${PAD.left}" y="${curY+12}">Volume</text>`;
-      const vMax=Math.max(...volumes,1);
-      const bw=Math.max(1,chartW/N*0.7);
-      volumes.forEach((v,i)=>{
-        const h=(v/vMax)*(PANEL_H-24);const x=xI(i)-bw/2;const up=closes[i]>=opens[i];
-        svg+=`<rect class="vol-bar ${up?"up":"down"}" x="${x}" y="${curY+PANEL_H-h+4}" width="${bw}" height="${h}"/>`;
-      });
-    }
-    curY+=PANEL_H+10;
+    curY+=PANEL_H+16;
   }
 
   // محور تاریخ
   const step=Math.max(1,Math.floor(N/6));
-  for(let i=0;i<N;i+=step){svg+=`<text class="axis-label" x="${xI(i)}" y="${totalH-4}" text-anchor="middle">${esc(dates[i])}</text>`;}
+  for(let i=0;i<N;i+=step){
+    svg+=`<text class="axis-label" x="${xI(i)}" y="${totalH-4}" text-anchor="middle">${esc(dates[i])}</text>`;
+  }
 
-  // hit area + crosshair
+  // لایهٔ تعاملی
   svg+=`<rect id="chartHit" x="${PAD.left}" y="${PAD.top}" width="${chartW}" height="${totalH-PAD.top-PAD.bottom}" fill="transparent" style="cursor:crosshair"/>`;
   svg+=`<line id="hoverLine" x1="0" y1="${PAD.top}" x2="0" y2="${totalH-PAD.bottom}" stroke="#176b45" stroke-width=".7" stroke-dasharray="3 2" style="display:none"/>`;
   svg+=`</svg>`;
+
   $("chartContainer").innerHTML=svg;
 
-  // ذخیره برای tooltip
-  chartState={closes,opens,highs,lows,volumes,dates,tps,rsiArr,mfiArr,macdLine,signalLine,histArr,sma20,sma50,e12,e26,stochK,stochD,startIdx,endIdx,fullH,N,totalW,chartW,PAD,PRICE_H,panels,PANEL_H};
+  chartState={closes,opens,highs,lows,volumes,dates,tps,rsiArr,mfiArr,macdLine,signalLine,histArr,startIdx,endIdx,fullH,N,totalW,chartW,PAD,PRICE_H,panels,PANEL_H};
 
   // رویدادها
   const hit=$("chartHit");
   const svgEl=$("mainSvg");
   const tooltip=$("tooltip");
   const hoverLine=$("hoverLine");
-
   function showHover(clientX,clientY){
     const rect=svgEl.getBoundingClientRect();
     const sx=(clientX-rect.left)/rect.width*totalW;
     const i=Math.round((sx-PAD.left)/chartW*(N-1));
     if(i<0||i>=N){tooltip.style.display="none";hoverLine.style.display="none";return;}
     const x=xI(i);
-    hoverLine.setAttribute("x1",x);
-    hoverLine.setAttribute("x2",x);
-    hoverLine.style.display="block";
-    const info=[];
-    info.push(`<span class="tt-date">${dates[i]}</span>`);
-    info.push(`قیمت: ${fmt(closes[i],0)}`);
-    info.push(`O:${fmt(opens[i],0)} H:${fmt(highs[i],0)} L:${fmt(lows[i],0)}`);
+    hoverLine.setAttribute("x1",x);hoverLine.setAttribute("x2",x);hoverLine.style.display="block";
+    const info=[
+      `<span class="tt-date">${dates[i]}</span>`,
+      `قیمت: ${fmt(closes[i],0)}`,
+      `O:${fmt(opens[i],0)} H:${fmt(highs[i],0)} L:${fmt(lows[i],0)}`,
+      `حجم: ${fmt(volumes[i],0)}`
+    ];
     if(rsiArr[i]!==null)info.push(`RSI: ${rsiArr[i].toFixed(1)}`);
     if(mfiArr[i]!==null)info.push(`MFI: ${mfiArr[i].toFixed(1)}`);
-    if(macdLine[i]!==null)info.push(`MACD: ${macdLine[i].toFixed(2)}`);
-    if(stochK[i]!==null)info.push(`StochK: ${stochK[i].toFixed(1)}`);
-    info.push(`حجم: ${fmt(volumes[i],0)}`);
+    if(macdLine[i]!==null)info.push(`MACD: ${macdLine[i].toFixed(1)}`);
     tooltip.innerHTML=info.join("<br>");
     tooltip.style.display="block";
-    tooltip.style.left=Math.min(window.innerWidth-160,clientX+12)+"px";
+    tooltip.style.left=Math.min(window.innerWidth-170,clientX+12)+"px";
     tooltip.style.top=Math.max(8,clientY-10)+"px";
   }
   function hideHover(){tooltip.style.display="none";hoverLine.style.display="none";}
@@ -710,42 +631,15 @@ function computeScore(d){
   if(((last-first)/first)*100>10)score+=10;
   return Math.max(0,Math.min(100,Math.round(score)));
 }
-
-function renderSummary(d,signals){
-  const buy=signals.filter(s=>s.type==="buy").length;
-  const sell=signals.filter(s=>s.type==="sell").length;
-  const verdict=buy>sell?"تمایل صعودی":sell>buy?"تمایل نزولی":"بی‌طرف";
-  $("analysisSummary").innerHTML=`
-    <b>خلاصه تحلیل:</b> ${buy} سیگنال خرید، ${sell} سیگنال فروش — <b class="analysis-verdict">${verdict}</b>.
-    ${signals.length?"<br><b>مهم‌ترین سیگنال‌ها:</b> "+signals.slice(0,4).map(s=>s.title).join("، "):""}
-  `;
-}
-function renderSignalsPanel(signals){
-  const panel=$("signalsPanel");
-  if(!signals.length){panel.innerHTML='<h3>سیگنال‌های فعال</h3><div class="muted">سیگنالی یافت نشد.</div>';return;}
-  panel.innerHTML='<h3>سیگنال‌های فعال</h3>'+signals.map(s=>`
-    <div class="signal-item ${s.type}">
-      <div class="sig-head">
-        <span>${esc(s.title)}</span>
-        <span class="sig-badge">${s.type==="buy"?"خرید":s.type==="sell"?"فروش":"خنثی"}</span>
-      </div>
-      <div>${esc(s.desc)}</div>
-      <div class="sig-date">${esc(s.date)}</div>
-    </div>
-  `).join("");
+function renderSummary(d){
+  $("analysisSummary").innerHTML=`<b>راهنما:</b> با اسکرول یا درگ روی نمودار، زوم و جابه‌جایی کن. روی هر نقطه، Tooltip نمایش داده می‌شود. BB، MA، Volume، RSI، MFI، MACD را از نوار ابزار روشن/خاموش کن.`;
 }
 function renderTables(d){
-  const h=d.history;
-  const n=h.length;
+  const h=d.history;const n=h.length;
   const closes=h.map(x=>num(x.pClosing));
   const lastPrice=closes[n-1];
   const ret=p=>{if(n<p)return null;const old=closes[n-p];return((lastPrice-old)/old)*100;};
-  const rets=[
-    {label:"۷ روز",value:ret(7)},
-    {label:"۳۰ روز",value:ret(30)},
-    {label:"۹۰ روز",value:ret(90)},
-    {label:"۱۲۰ روز",value:ret(120)}
-  ];
+  const rets=[{label:"۷ روز",value:ret(7)},{label:"۳۰ روز",value:ret(30)},{label:"۹۰ روز",value:ret(90)},{label:"۱۲۰ روز",value:ret(120)}];
   const recent30=closes.slice(-30);
   const support=Math.min(...recent30),resistance=Math.max(...recent30);
   const rsi=rsiWilder(closes,14).slice(-1)[0]||0;
@@ -758,9 +652,7 @@ function renderTables(d){
   $("analysisTables").innerHTML=`
     <div class="analysis-table"><table>
       <thead><tr><th colspan="2">بازدهی</th></tr></thead>
-      <tbody>
-        ${rets.map(r=>`<tr><td>${r.label}</td><td class="val ${r.value>=0?"positive":"negative"}">${r.value===null?"—":fmtPct(r.value)}</td></tr>`).join("")}
-      </tbody>
+      <tbody>${rets.map(r=>`<tr><td>${r.label}</td><td class="val ${r.value>=0?"positive":"negative"}">${r.value===null?"—":fmtPct(r.value)}</td></tr>`).join("")}</tbody>
     </table></div>
     <div class="analysis-table"><table>
       <thead><tr><th colspan="2">سطوح کلیدی</th></tr></thead>
@@ -794,47 +686,35 @@ $("loadSymbol").addEventListener("click",async()=>{
   const q=$("symbolQuery").value.trim();
   if(!q){msg("analysisMessage","نام نماد را وارد کن.");return;}
   try{
-    msg("analysisMessage","در حال دریافت…");
+    msg("analysisMessage","در حال دریافت کل تاریخچه…");
     const found=await searchInstrument(q);
     if(!found.length)throw new Error("نمادی پیدا نشد.");
-    const count=Number($("historyCount").value);
-    const d=await loadSingleInstrument(found[0],Math.max(100,count));
+    const d=await loadSingleInstrument(found[0],1000);
     currentData=d;
-    // reset zoom
-    viewState.startIdx=0;viewState.endIdx=0;viewState.zoom=Math.min(120,d.history.length);
+    viewState.startIdx=0;viewState.endIdx=0;viewState.zoom=Number(document.querySelector('.chart-toolbar button[data-zoom].active')?.dataset.zoom||120);
     $("chartCard").style.display="block";
-    renderHeader(d);
-    const signals=detectSignals(d);
-    renderSummary(d,signals);
-    renderSignalsPanel(signals);
-    renderTables(d);
+    renderHeader(d);renderSummary(d);renderTables(d);
     drawChart();
-    msg("analysisMessage","اطلاعات "+d.symbol+" دریافت شد.");
+    msg("analysisMessage",`اطلاعات ${d.symbol} دریافت شد. ${d.history.length} روز تاریخچه.`);
   }catch(e){msg("analysisMessage","خطا: "+e.message);}
 });
 
-document.querySelectorAll('#indControls input[data-ind]').forEach(cb=>{
-  cb.addEventListener("change",()=>{
-    cb.parentElement.classList.toggle("active",cb.checked);
-    drawChart();
-  });
-});
-
+// toolbar
 document.querySelectorAll('.chart-toolbar button[data-zoom]').forEach(b=>{
   b.addEventListener("click",()=>{
     document.querySelectorAll('.chart-toolbar button[data-zoom]').forEach(x=>x.classList.remove("active"));
     b.classList.add("active");
     if(!currentData)return;
-    const z=Number(b.dataset.zoom);
-    viewState.zoom=z;viewState.startIdx=0;viewState.endIdx=0;
+    viewState.zoom=Number(b.dataset.zoom);
+    viewState.startIdx=0;viewState.endIdx=0;
     drawChart();
   });
 });
-document.querySelectorAll('.chart-toolbar button[data-type]').forEach(b=>{
+document.querySelectorAll('.chart-toolbar button[data-ind]').forEach(b=>{
   b.addEventListener("click",()=>{
-    document.querySelectorAll('.chart-toolbar button[data-type]').forEach(x=>x.classList.remove("active"));
-    b.classList.add("active");
-    viewState.chartType=b.dataset.type;
+    const ind=b.dataset.ind;
+    indState[ind]=!indState[ind];
+    b.classList.toggle("active",indState[ind]);
     drawChart();
   });
 });
@@ -845,10 +725,8 @@ $("zoomIn").addEventListener("click",()=>{
   const nw=Math.max(20,Math.round(cur*0.8));
   const center=Math.round(((viewState.startIdx||0)+(viewState.endIdx||n))/2);
   let s=center-Math.round(nw/2),en=s+nw;
-  if(s<0){s=0;en=nw;}
-  if(en>n){en=n;s=Math.max(0,n-nw);}
-  viewState.startIdx=s;viewState.endIdx=en;
-  drawChart();
+  if(s<0){s=0;en=nw;}if(en>n){en=n;s=Math.max(0,n-nw);}
+  viewState.startIdx=s;viewState.endIdx=en;drawChart();
 });
 $("zoomOut").addEventListener("click",()=>{
   if(!currentData)return;
@@ -857,16 +735,17 @@ $("zoomOut").addEventListener("click",()=>{
   const nw=Math.min(n,Math.round(cur*1.25));
   const center=Math.round(((viewState.startIdx||0)+(viewState.endIdx||n))/2);
   let s=center-Math.round(nw/2),en=s+nw;
-  if(s<0){s=0;en=nw;}
-  if(en>n){en=n;s=Math.max(0,n-nw);}
-  viewState.startIdx=s;viewState.endIdx=en;
-  drawChart();
+  if(s<0){s=0;en=nw;}if(en>n){en=n;s=Math.max(0,n-nw);}
+  viewState.startIdx=s;viewState.endIdx=en;drawChart();
 });
 $("resetZoom").addEventListener("click",()=>{
   viewState.startIdx=0;viewState.endIdx=0;drawChart();
 });
+$("tf").addEventListener("change",()=>{
+  viewState.startIdx=0;viewState.endIdx=0;drawChart();
+});
 
-/* ---------- tabs ---------- */
+// tabs
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
   document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
