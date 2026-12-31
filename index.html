@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#ffffff">
 <title>بورسید | نمودار حرفه‌ای</title>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#202938;background:#fff}
 *{box-sizing:border-box}
@@ -28,53 +29,18 @@ input,select{width:100%;padding:10px;border:1px solid #d0d5dd;border-radius:8px;
 footer{text-align:center;padding:20px;color:#98a2b3;font-size:11px}
 .positive{color:#159455}.negative{color:#d92d20}
 
-/* chart */
 .chart-toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 10px;padding:8px;border:1px solid #e5e7eb;border-radius:9px;background:#f8fafc}
 .chart-toolbar .tb-label{font-size:11px;color:#667085;margin:0 4px}
 .chart-toolbar button{border:1px solid #d5d9df;background:#fff;border-radius:6px;padding:5px 9px;font-size:11px}
 .chart-toolbar button.active{background:#176b45;color:#fff;border-color:#176b45}
 
-.chart-wrap{display:grid;grid-template-columns:1fr 280px;gap:10px}
+.chart-wrap{display:grid;grid-template-columns:1fr 260px;gap:10px}
 @media(max-width:900px){.chart-wrap{grid-template-columns:1fr}}
-.chart-container{background:#fff;border:1px solid #e8ebef;border-radius:10px;padding:4px;position:relative;overflow:hidden;touch-action:pan-y;direction:ltr}
-.chart-svg{display:block;width:100%;user-select:none;direction:ltr}
-.chart-svg text{direction:ltr}
-.chart-svg .grid-line{stroke:#f0f2f5;stroke-width:.5}
-.chart-svg .axis-label{font-size:9px;fill:#667085}
-.chart-svg .candle-up{fill:#26a69a;stroke:#26a69a;stroke-width:.5}
-.chart-svg .candle-down{fill:#ef5350;stroke:#ef5350;stroke-width:.5}
-.chart-svg .wick-up{stroke:#26a69a;stroke-width:.8}
-.chart-svg .wick-down{stroke:#ef5350;stroke-width:.8}
-.chart-svg .sma{fill:none;stroke:#9c27b0;stroke-width:1.1}
-.chart-svg .sma2{fill:none;stroke:#ff9800;stroke-width:1.1}
-.chart-svg .bb-upper,.chart-svg .bb-lower{fill:none;stroke:#03a9f4;stroke-width:.8;stroke-dasharray:3 2}
-.chart-svg .bb-mid{fill:none;stroke:#03a9f4;stroke-width:.8}
-.chart-svg .vol-up{fill:#26a69a;opacity:.55}
-.chart-svg .vol-down{fill:#ef5350;opacity:.55}
-.chart-svg .rsi-line{fill:none;stroke:#673ab7;stroke-width:1.3}
-.chart-svg .mfi-line{fill:none;stroke:#673ab7;stroke-width:1.3}
-.chart-svg .macd-line{fill:none;stroke:#2196f3;stroke-width:1.2}
-.chart-svg .macd-signal{fill:none;stroke:#ff9800;stroke-width:1.2}
-.chart-svg .macd-pos{fill:#26a69a;opacity:.7}
-.chart-svg .macd-neg{fill:#ef5350;opacity:.7}
-.chart-svg .ov-line{stroke:#e0e0e0;stroke-width:.7;stroke-dasharray:3 2}
-.chart-svg .ov-bg{fill:#f3e5f5;opacity:.35}
-.chart-svg .last-price-line{stroke:#ef5350;stroke-width:.8;stroke-dasharray:2 2}
-.chart-svg .last-price-bg{fill:#ef5350}
-.chart-svg .last-price-text{font-size:10px;fill:#fff;font-weight:bold}
-.chart-svg .panel-title{font-size:11px;fill:#475467;font-weight:bold}
-.chart-svg .val-bg-rsi{fill:#7e57c2}
-.chart-svg .val-bg-mfi{fill:#7e57c2}
-.chart-svg .val-bg-macd{fill:#2196f3}
-.chart-svg .val-bg-macd-sig{fill:#ff9800}
-.chart-svg .val-bg-macd-hist{fill:#26a69a}
-.chart-svg .val-bg-vol{fill:#ef5350}
-.chart-svg .val-text{font-size:10px;fill:#fff;font-weight:bold}
-.chart-svg .price-tag{fill:#26a69a}
-.chart-svg .price-tag-text{font-size:11px;fill:#fff;font-weight:bold}
-
-.tooltip{position:fixed;z-index:9999;background:#111827;color:#fff;font-size:11px;padding:6px 9px;border-radius:6px;pointer-events:none;white-space:nowrap;display:none;line-height:1.7;direction:rtl}
-.tooltip .tt-date{color:#9ca3af;display:block;margin-bottom:2px}
+#tvChart{width:100%;height:620px;border:1px solid #e8ebef;border-radius:10px;background:#fff;overflow:hidden;direction:ltr}
+.chart-legend{position:absolute;top:8px;left:12px;background:rgba(255,255,255,.85);border:1px solid #e8ebef;border-radius:6px;padding:4px 8px;font-size:11px;direction:ltr;pointer-events:none;z-index:10}
+.chart-legend .lg-sym{font-weight:bold;color:#202938}
+.chart-legend .lg-row{display:flex;gap:8px;font-size:10px;color:#475467;margin-top:2px}
+.chart-legend .lg-row span{white-space:nowrap}
 
 .analysis-header{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .analysis-symbol{font-size:20px;font-weight:bold;color:#176b45}
@@ -93,7 +59,7 @@ footer{text-align:center;padding:20px;color:#98a2b3;font-size:11px}
 .analysis-table td.val{font-weight:bold;text-align:left}
 .analysis-summary{background:#f2f4f7;border-radius:10px;padding:10px;font-size:12px;line-height:1.8;margin:8px 0}
 .analysis-summary b{color:#176b45}
-.signals-panel{background:#fff;border:1px solid #e8ebef;border-radius:10px;padding:10px;max-height:800px;overflow-y:auto}
+.signals-panel{background:#fff;border:1px solid #e8ebef;border-radius:10px;padding:10px;max-height:620px;overflow-y:auto}
 .signals-panel h3{margin:0 0 8px;font-size:13px;color:#176b45}
 .signal-item{border:1px solid #e8ebef;border-radius:8px;padding:7px;margin-bottom:5px;font-size:11px;line-height:1.6}
 .signal-item.buy{border-color:#159455;background:#f0faf4}
@@ -110,7 +76,7 @@ footer{text-align:center;padding:20px;color:#98a2b3;font-size:11px}
 <body>
 <header>
   <h1>بورسید</h1>
-  <p>نمودار حرفه‌ای با کل تاریخچه و تایم‌فریم‌های مختلف</p>
+  <p>نمودار حرفه‌ای TradingView با کل تاریخچهٔ نماد</p>
 </header>
 <nav>
   <button class="active" data-page="analysis">نمودار</button>
@@ -143,20 +109,22 @@ footer{text-align:center;padding:20px;color:#98a2b3;font-size:11px}
       <button data-zoom="250">۱ سال</button>
       <button data-zoom="500">۲ سال</button>
       <button data-zoom="0">همه</button>
-      <span class="tb-label">نمایش:</span>
-      <button data-ind="bb" id="btnBB">BB</button>
-      <button data-ind="ma" id="btnMA">MA</button>
-      <button data-ind="volume" id="btnVol" class="active">Volume</button>
-      <button data-ind="rsi" id="btnRSI" class="active">RSI</button>
-      <button data-ind="mfi" id="btnMFI" class="active">MFI</button>
-      <button data-ind="macd" id="btnMACD" class="active">MACD</button>
-      <span class="tb-label">زوم:</span>
-      <button id="zoomIn">＋</button>
-      <button id="zoomOut">−</button>
-      <button id="resetZoom">بازنشانی</button>
+      <span class="tb-label">نوع:</span>
+      <button data-type="candle" class="active">شمعی</button>
+      <button data-type="line">خطی</button>
+      <span class="tb-label">اندیکاتور:</span>
+      <button data-ind="ma" class="active">MA(20,50)</button>
+      <button data-ind="bb" class="active">BB(20,2)</button>
+      <button data-ind="volume" class="active">Volume</button>
+      <button data-ind="rsi" class="active">RSI(14)</button>
+      <button data-ind="mfi" class="active">MFI(14)</button>
+      <button data-ind="macd" class="active">MACD</button>
     </div>
     <div class="chart-wrap">
-      <div class="chart-container" id="chartContainer"></div>
+      <div style="position:relative">
+        <div class="chart-legend" id="chartLegend" style="display:none"></div>
+        <div id="tvChart"></div>
+      </div>
       <div class="signals-panel" id="signalsPanel"><h3>سیگنال‌ها</h3><div class="muted">در حال بارگذاری…</div></div>
     </div>
     <div class="analysis-tables" id="analysisTables"></div>
@@ -164,11 +132,10 @@ footer{text-align:center;padding:20px;color:#98a2b3;font-size:11px}
 </section>
 <section id="about" class="page">
   <h2>درباره</h2>
-  <div class="card"><p class="muted">بورسید — نمودار حرفه‌ای با کل تاریخچه، تایم‌فریم‌های روزانه/هفتگی/ماهانه، Volume، BB، MA، RSI، MFI، MACD.</p></div>
+  <div class="card"><p class="muted">بورسید — نمودار TradingView با کل تاریخچهٔ نماد، تایم‌فریم‌های روزانه/هفتگی/ماهانه، MA، BB، Volume، RSI، MFI، MACD.</p></div>
 </section>
 </main>
 <footer>بورسید — نسخه آزمایشی</footer>
-<div id="tooltip" class="tooltip"></div>
 
 <script>
 "use strict";
@@ -180,12 +147,10 @@ const PROXIES=[
   u=>"https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(u)
 ];
 const $=id=>document.getElementById(id);
-let currentData=null;
-let viewState={startIdx:0,endIdx:0,zoom:120};
-let indState={bb:false,ma:false,volume:true,rsi:true,mfi:true,macd:true};
-let chartState=null;
+let currentData=null, mainChart=null, mainSeries=null, indSeries=[], chartObjs=null;
+let indState={ma:true,bb:true,volume:true,rsi:true,mfi:true,macd:true};
+let chartType="candle";
 
-/* ---------- helpers ---------- */
 function readVal(v){if(v&&typeof v==="object"&&"value" in v)return v.value;return v;}
 function num(v){const n=Number(readVal(v));return Number.isFinite(n)?n:0;}
 function fmt(v,d=0){return num(v).toLocaleString("fa-IR",{maximumFractionDigits:d});}
@@ -194,8 +159,44 @@ function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 function msg(id,text){$(id).textContent=text;}
 function arrFrom(data,key){return Array.isArray(data&&data[key])?data[key]:[];}
 function toPersianDate(raw){if(raw===undefined||raw===null||raw==="")return "—";const s=String(readVal(raw)).replace(/\D/g,"");if(s.length===8)return s.slice(0,4)+"/"+s.slice(4,6)+"/"+s.slice(6,8);return String(raw);}
+function toUnixDate(raw){
+  const s=String(readVal(raw)).replace(/\D/g,"");
+  if(s.length<8)return null;
+  const y=+s.slice(0,4),m=+s.slice(4,6),d=+s.slice(6,8);
+  // تبدیل تاریخ شمسی به میلادی تقریبی (برای Lightweight Charts باید میلادی باشد)
+  // از فرمول jalaali-js ساده استفاده می‌کنیم
+  return jalaliToJDN(y,m,d);
+}
+/* jalaali to gregorian JDN → Unix time */
+function jalaliToJDN(jy,jm,jd){
+  let jy2=jy-979, jm2=jm-1, jd2=jd-1;
+  let j_day_no=365*jy2+Math.floor(jy2/33)*8+Math.floor(((jy2%33)+3)/4);
+  for(let i=0;i<jm2;i++)j_day_no+=[31,31,31,31,31,31,30,30,30,30,30,29][i];
+  j_day_no+=jd2;
+  let g_day_no=j_day_no+79;
+  let gy=1600+400*Math.floor(g_day_no/146097);
+  let gd=g_day_no%146097;
+  let leap=true;
+  if(gd>=36524){gd++;leap=false;}
+  gy+=100*Math.floor(gd/36524);
+  gd%=36524;
+  gy+=4*Math.floor(gd/1461);
+  gd%=1461;
+  if(gd>=366){gy++;gd--;}
+  gy+=Math.floor(gd/365);
+  let gdoy=gd%365;
+  let gm=0;
+  const gDays=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+  for(gm=0;gm<12;gm++){if(gdoy<gDays[gm])break;gdoy-=gDays[gm];}
+  const date=new Date(Date.UTC(gy,gm,gdoy+1));
+  return Math.floor(date.getTime()/1000);
+}
+function jalaliDateStr(raw){
+  const s=String(readVal(raw)).replace(/\D/g,"");
+  if(s.length<8)return "";
+  return s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8);
+}
 
-/* ---------- fetch ---------- */
 async function fetchOnce(url,timeoutMs=15000){
   const c=new AbortController();const t=setTimeout(()=>c.abort(),timeoutMs);
   try{
@@ -214,13 +215,23 @@ async function searchInstrument(query){
   const data=await getJSON(API+"Instrument/GetInstrumentSearch/"+encodeURIComponent(query));
   return arrFrom(data,"instrumentSearch").map(x=>({code:x.insCode,symbol:x.lVal18AFC||"",name:x.lVal30||"",industry:x.sector||""})).filter(x=>x.code);
 }
-async function loadSingleInstrument(instrument,count){
-  const safeCount=Math.max(500,Number(count)||1000);
-  const [priceRaw,histRaw,clientRaw]=await Promise.all([
-    getJSON(API+"ClosingPrice/GetClosingPriceInfo/"+encodeURIComponent(instrument.code)),
-    getJSON(API+"ClosingPrice/GetClosingPriceDailyList/"+encodeURIComponent(instrument.code)+"/"+safeCount),
-    getJSON(API+"ClientType/GetClientTypeHistory/"+encodeURIComponent(instrument.code))
-  ]);
+async function loadSingleInstrument(instrument){
+  // تلاش برای دریافت کل تاریخچه با count بزرگ
+  let histRaw,priceRaw,clientRaw;
+  try{
+    [priceRaw,histRaw,clientRaw]=await Promise.all([
+      getJSON(API+"ClosingPrice/GetClosingPriceInfo/"+encodeURIComponent(instrument.code)),
+      getJSON(API+"ClosingPrice/GetClosingPriceDailyList/"+encodeURIComponent(instrument.code)+"/2000",20000),
+      getJSON(API+"ClientType/GetClientTypeHistory/"+encodeURIComponent(instrument.code))
+    ]);
+  }catch(e){
+    // اگر 2000 نشد، 1000
+    [priceRaw,histRaw,clientRaw]=await Promise.all([
+      getJSON(API+"ClosingPrice/GetClosingPriceInfo/"+encodeURIComponent(instrument.code)),
+      getJSON(API+"ClosingPrice/GetClosingPriceDailyList/"+encodeURIComponent(instrument.code)+"/1000",20000),
+      getJSON(API+"ClientType/GetClientTypeHistory/"+encodeURIComponent(instrument.code))
+    ]);
+  }
   const price=priceRaw.closingPriceInfo||priceRaw;
   const history=arrFrom(histRaw,"closingPriceDaily").slice().reverse(); // قدیمی -> جدید
   const clients=arrFrom(clientRaw,"clientType");
@@ -233,79 +244,31 @@ async function loadSingleInstrument(instrument,count){
 }
 
 /* ---------- indicators ---------- */
-function sma(vals,n){
-  const out=new Array(vals.length).fill(null);let sum=0;
-  for(let i=0;i<vals.length;i++){sum+=vals[i];if(i>=n)sum-=vals[i-n];if(i>=n-1)out[i]=sum/n;}
-  return out;
-}
-function ema(vals,n){
-  const out=new Array(vals.length).fill(null);if(vals.length<n)return out;
-  const k=2/(n+1);let e=vals.slice(0,n).reduce((a,b)=>a+b,0)/n;out[n-1]=e;
-  for(let i=n;i<vals.length;i++){e=vals[i]*k+e*(1-k);out[i]=e;}
-  return out;
-}
-function rsiWilder(vals,n=14){
-  const out=new Array(vals.length).fill(null);if(vals.length<=n)return out;
-  let g=0,l=0;for(let i=1;i<=n;i++){const d=vals[i]-vals[i-1];if(d>0)g+=d;else l-=d;}
-  let ag=g/n,al=l/n;out[n]=al===0?100:100-100/(1+ag/al);
-  for(let i=n+1;i<vals.length;i++){const d=vals[i]-vals[i-1];const gg=d>0?d:0,ll=d<0?-d:0;ag=(ag*(n-1)+gg)/n;al=(al*(n-1)+ll)/n;out[i]=al===0?100:100-100/(1+ag/al);}
-  return out;
-}
-function mfiWilder(tp,vol,n=14){
-  const out=new Array(tp.length).fill(null);if(tp.length<=n)return out;
-  let p=0,ng=0;for(let i=1;i<=n;i++){const f=tp[i]*vol[i];if(tp[i]>tp[i-1])p+=f;else if(tp[i]<tp[i-1])ng+=f;}
-  let ap=p/n,an=ng/n;out[n]=an===0?100:100-100/(1+ap/an);
-  for(let i=n+1;i<tp.length;i++){const f=tp[i]*vol[i];const pp=tp[i]>tp[i-1]?f:0,nn=tp[i]<tp[i-1]?f:0;ap=(ap*(n-1)+pp)/n;an=(an*(n-1)+nn)/n;out[i]=an===0?100:100-100/(1+ap/an);}
-  return out;
-}
-function macd(vals,fast=12,slow=26,sig=9){
-  const ef=ema(vals,fast),es=ema(vals,slow);
-  const m=vals.map((_,i)=>ef[i]!==null&&es[i]!==null?ef[i]-es[i]:null);
-  const firstIdx=m.findIndex(v=>v!==null);
-  const s=new Array(vals.length).fill(null);
-  if(firstIdx>=0){
-    const valid=m.slice(firstIdx);const k=2/(sig+1);
-    let e=valid.slice(0,sig).reduce((a,b)=>a+(b||0),0)/sig;
-    s[firstIdx+sig-1]=e;
-    for(let i=sig;i<valid.length;i++){e=(valid[i]||0)*k+e*(1-k);s[firstIdx+i]=e;}
-  }
-  const h=m.map((v,i)=>v!==null&&s[i]!==null?v-s[i]:null);
-  return {macdLine:m,signalLine:s,hist:h};
-}
-function bollinger(vals,n=20,k=2){
-  const mid=sma(vals,n);const up=new Array(vals.length).fill(null);const lo=new Array(vals.length).fill(null);
-  for(let i=n-1;i<vals.length;i++){
-    let sum=0;for(let j=i-n+1;j<=i;j++)sum+=(vals[j]-mid[i])**2;
-    const sd=Math.sqrt(sum/n);up[i]=mid[i]+k*sd;lo[i]=mid[i]-k*sd;
-  }
-  return {mid,upper:up,lower:lo};
-}
+function sma(vals,n){const out=new Array(vals.length).fill(null);let sum=0;for(let i=0;i<vals.length;i++){sum+=vals[i];if(i>=n)sum-=vals[i-n];if(i>=n-1)out[i]=sum/n;}return out;}
+function ema(vals,n){const out=new Array(vals.length).fill(null);if(vals.length<n)return out;const k=2/(n+1);let e=vals.slice(0,n).reduce((a,b)=>a+b,0)/n;out[n-1]=e;for(let i=n;i<vals.length;i++){e=vals[i]*k+e*(1-k);out[i]=e;}return out;}
+function rsiWilder(vals,n=14){const out=new Array(vals.length).fill(null);if(vals.length<=n)return out;let g=0,l=0;for(let i=1;i<=n;i++){const d=vals[i]-vals[i-1];if(d>0)g+=d;else l-=d;}let ag=g/n,al=l/n;out[n]=al===0?100:100-100/(1+ag/al);for(let i=n+1;i<vals.length;i++){const d=vals[i]-vals[i-1];const gg=d>0?d:0,ll=d<0?-d:0;ag=(ag*(n-1)+gg)/n;al=(al*(n-1)+ll)/n;out[i]=al===0?100:100-100/(1+ag/al);}return out;}
+function mfiWilder(tp,vol,n=14){const out=new Array(tp.length).fill(null);if(tp.length<=n)return out;let p=0,ng=0;for(let i=1;i<=n;i++){const f=tp[i]*vol[i];if(tp[i]>tp[i-1])p+=f;else if(tp[i]<tp[i-1])ng+=f;}let ap=p/n,an=ng/n;out[n]=an===0?100:100-100/(1+ap/an);for(let i=n+1;i<tp.length;i++){const f=tp[i]*vol[i];const pp=tp[i]>tp[i-1]?f:0,nn=tp[i]<tp[i-1]?f:0;ap=(ap*(n-1)+pp)/n;an=(an*(n-1)+nn)/n;out[i]=an===0?100:100-100/(1+ap/an);}return out;}
+function macd(vals,fast=12,slow=26,sig=9){const ef=ema(vals,fast),es=ema(vals,slow);const m=vals.map((_,i)=>ef[i]!==null&&es[i]!==null?ef[i]-es[i]:null);const firstIdx=m.findIndex(v=>v!==null);const s=new Array(vals.length).fill(null);if(firstIdx>=0){const valid=m.slice(firstIdx);const k=2/(sig+1);let e=valid.slice(0,sig).reduce((a,b)=>a+(b||0),0)/sig;s[firstIdx+sig-1]=e;for(let i=sig;i<valid.length;i++){e=(valid[i]||0)*k+e*(1-k);s[firstIdx+i]=e;}}const h=m.map((v,i)=>v!==null&&s[i]!==null?v-s[i]:null);return {macdLine:m,signalLine:s,hist:h};}
+function bollinger(vals,n=20,k=2){const mid=sma(vals,n);const up=new Array(vals.length).fill(null);const lo=new Array(vals.length).fill(null);for(let i=n-1;i<vals.length;i++){let sum=0;for(let j=i-n+1;j<=i;j++)sum+=(vals[j]-mid[i])**2;const sd=Math.sqrt(sum/n);up[i]=mid[i]+k*sd;lo[i]=mid[i]-k*sd;}return {mid,upper:up,lower:lo};}
 
-/* ---------- تایم‌فریم ---------- */
+/* ---------- resample ---------- */
 function resampleHistory(history,tf){
   if(tf==="D")return history.slice();
-  const getKey=(d)=>{
-    const s=String(d||"").replace(/\D/g,"");
-    if(s.length<8)return s;
-    const y=s.slice(0,4),m=s.slice(4,6);
-    if(tf==="M")return y+m;
-    // W: هفته از روز ۱
-    const day=Number(s.slice(6,8));
-    const week=Math.floor((day-1)/7)+1;
-    return y+m+"W"+week;
-  };
   const map=new Map();
   for(const row of history){
-    const k=getKey(row.dEven);
-    if(!map.has(k)){
-      map.set(k,{...row,_first:true,_last:true});
+    const s=String(row.dEven||"").replace(/\D/g,"");
+    if(s.length<8)continue;
+    const y=s.slice(0,4),m=s.slice(4,6),d=Number(s.slice(6,8));
+    let key;
+    if(tf==="M")key=y+m;
+    else key=y+m+"W"+Math.floor((d-1)/7)+1;
+    if(!map.has(key)){
+      map.set(key,{...row,priceFirst:num(row.priceFirst)||num(row.pClosing),priceMax:num(row.priceMax)||num(row.pClosing),priceMin:num(row.priceMin)||num(row.pClosing)});
     }else{
-      const prev=map.get(k);
-      const o=num(row.priceFirst)||num(row.pClosing);
-      prev.priceFirst=num(prev.priceFirst)||num(prev.pClosing);
+      const prev=map.get(key);
       prev.pClosing=num(row.pClosing);
-      prev.priceMax=Math.max(num(prev.priceMax)||0,num(row.priceMax)||num(row.pClosing));
-      prev.priceMin=Math.min(num(prev.priceMin)||Infinity,num(row.priceMin)||num(row.pClosing));
+      prev.priceMax=Math.max(num(prev.priceMax),num(row.priceMax)||num(row.pClosing));
+      prev.priceMin=Math.min(num(prev.priceMin),num(row.priceMin)||num(row.pClosing));
       prev.qTotTran5J=num(prev.qTotTran5J)+num(row.qTotTran5J);
       prev.dEven=row.dEven;
     }
@@ -313,326 +276,272 @@ function resampleHistory(history,tf){
   return [...map.values()];
 }
 
-/* ---------- chart draw ---------- */
-const PAD={left:8,right:64,top:12,bottom:20};
-const PRICE_H=320;
-const PANEL_H=110;
-
-function drawChart(){
+/* ---------- build chart ---------- */
+function buildChart(){
   if(!currentData)return;
-  const d=currentData;
   const tf=$("tf").value;
-  const fullH=resampleHistory(d.history,tf);
-  const n=fullH.length;
-  if(n<2){$("chartContainer").innerHTML='<div class="muted">داده کافی نیست</div>';return;}
-
-  // بازه
-  let endIdx=viewState.endIdx>0?viewState.endIdx:n;
-  let startIdx=viewState.startIdx;
-  if(!startIdx&&!viewState.endIdx){
-    const z=viewState.zoom||120;
-    startIdx=z===0?0:Math.max(0,n-z);
-    endIdx=n;
-  }
-  if(endIdx-startIdx<10)endIdx=Math.min(n,startIdx+10);
-
-  const history=fullH.slice(startIdx,endIdx);
-  const N=history.length;
-  const closes=history.map(x=>num(x.pClosing));
-  const highs=history.map(x=>num(x.priceMax)||num(x.pClosing));
-  const lows=history.map(x=>num(x.priceMin)||num(x.pClosing));
-  const opens=history.map(x=>num(x.priceFirst)||num(x.pClosing));
-  const volumes=history.map(x=>num(x.qTotTran5J));
-  const dates=history.map(x=>toPersianDate(x.dEven||x.deven||""));
-  const tps=history.map((x,i)=>(highs[i]+lows[i]+closes[i])/3);
-
-  // اندیکاتور روی کل سری
-  const allCloses=fullH.map(x=>num(x.pClosing));
-  const allHighs=fullH.map(x=>num(x.priceMax)||num(x.pClosing));
-  const allLows=fullH.map(x=>num(x.priceMin)||num(x.pClosing));
-  const allVols=fullH.map(x=>num(x.qTotTran5J));
-  const allTps=fullH.map((x,i)=>(allHighs[i]+allLows[i]+allCloses[i])/3);
-  const slice=arr=>arr.slice(startIdx,endIdx);
-  const sma20=slice(sma(allCloses,20));
-  const sma50=slice(sma(allCloses,50));
-  const rsiArr=slice(rsiWilder(allCloses,14));
-  const mfiArr=slice(mfiWilder(allTps,allVols,14));
-  const macdAll=macd(allCloses,12,26,9);
-  const macdLine=slice(macdAll.macdLine);
-  const signalLine=slice(macdAll.signalLine);
-  const histArr=slice(macdAll.hist);
-  const bbAll=bollinger(allCloses,20,2);
-  const bbUp=slice(bbAll.upper),bbLo=slice(bbAll.lower),bbMid=slice(bbAll.mid);
-
-  const panels=[];
-  if(indState.volume)panels.push("volume");
-  if(indState.rsi)panels.push("rsi");
-  if(indState.mfi)panels.push("mfi");
-  if(indState.macd)panels.push("macd");
-
-  // ابعاد
-  const totalW=Math.max(800,N*9+2*PAD.left+PAD.right);
-  const totalH=PAD.top+PRICE_H+panels.length*(PANEL_H+16)+PAD.bottom;
-  const chartW=totalW-PAD.left-PAD.right;
-
-  // مقیاس قیمت
-  let pMin=Math.min(...lows),pMax=Math.max(...highs);
-  if(indState.bb){bbUp.forEach(v=>{if(v!==null&&v>pMax)pMax=v;});bbLo.forEach(v=>{if(v!==null&&v<pMin)pMin=v;});}
-  const pRange=(pMax-pMin)||1;
-  const yP=p=>PAD.top+PRICE_H-((p-pMin)/pRange)*PRICE_H;
-  const xI=i=>PAD.left+(i/(N-1))*chartW;
-
-  let svg=`<svg class="chart-svg" viewBox="0 0 ${totalW} ${totalH}" preserveAspectRatio="none" id="mainSvg">`;
-
-  // grid + محور راست
-  for(let g=0;g<=5;g++){
-    const y=PAD.top+(g/5)*PRICE_H;
-    const p=pMax-(g/5)*pRange;
-    svg+=`<line class="grid-line" x1="${PAD.left}" y1="${y}" x2="${totalW-PAD.right}" y2="${y}"/>`;
-    svg+=`<text class="axis-label" x="${totalW-PAD.right+4}" y="${y+3}">${fmt(p,0)}</text>`;
-  }
-
-  // شمعی
-  const bw=Math.max(2,chartW/N*0.6);
-  for(let i=0;i<N;i++){
-    const x=xI(i);
-    const o=opens[i],c=closes[i],h=highs[i],l=lows[i];
-    const up=c>=o;
-    const yO=yP(o),yC=yP(c),yH=yP(h),yL=yP(l);
-    svg+=`<line class="${up?"wick-up":"wick-down"}" x1="${x}" y1="${yH}" x2="${x}" y2="${yL}"/>`;
-    const top=Math.min(yO,yC),bot=Math.max(yO,yC);
-    const hh=Math.max(1,bot-top);
-    svg+=`<rect class="${up?"candle-up":"candle-down"}" x="${x-bw/2}" y="${top}" width="${bw}" height="${hh}"/>`;
-  }
-
-  // MA و BB
-  function line(arr,cls){
-    const pts=[];arr.forEach((v,i)=>{if(v!==null)pts.push(`${xI(i)},${yP(v)}`);});
-    if(pts.length>1)svg+=`<polyline class="${cls}" points="${pts.join(" ")}"/>`;
-  }
-  if(indState.ma){line(sma20,"sma");line(sma50,"sma2");}
-  if(indState.bb){line(bbUp,"bb-upper");line(bbMid,"bb-mid");line(bbLo,"bb-lower");}
-
-  // قیمت آخر (خط‌چین + برچسب قرمز مثل تصویر)
-  const lastPrice=closes[N-1];
-  const ly=yP(lastPrice);
-  svg+=`<line class="last-price-line" x1="${PAD.left}" y1="${ly}" x2="${totalW-PAD.right}" y2="${ly}"/>`;
-  svg+=`<rect class="last-price-bg" x="${totalW-PAD.right}" y="${ly-9}" width="${PAD.right-4}" height="18" rx="2"/>`;
-  svg+=`<text class="last-price-text" x="${totalW-PAD.right+4}" y="${ly+4}">${fmt(lastPrice,0)}</text>`;
-
-  // پنل‌ها
-  let curY=PAD.top+PRICE_H+12;
-  for(const p of panels){
-    // پس‌زمینهٔ پنل
-    const panelTop=curY+2,panelBottom=curY+PANEL_H-2;
-    svg+=`<line class="grid-line" x1="${PAD.left}" y1="${curY}" x2="${totalW-PAD.right}" y2="${curY}"/>`;
-
-    if(p==="volume"){
-      svg+=`<text class="panel-title" x="${PAD.left+4}" y="${curY+14}">Volume</text>`;
-      const vMax=Math.max(...volumes,1);
-      const bWidth=Math.max(1,chartW/N*0.7);
-      for(let i=0;i<N;i++){
-        const v=volumes[i];
-        const h=(v/vMax)*(PANEL_H-30);
-        const x=xI(i)-bWidth/2;
-        const up=closes[i]>=opens[i];
-        svg+=`<rect class="${up?"vol-up":"vol-down"}" x="${x}" y="${curY+PANEL_H-h-4}" width="${bWidth}" height="${h}"/>`;
-      }
-      const lv=volumes[N-1];
-      svg+=`<rect class="val-bg-vol" x="${totalW-PAD.right}" y="${curY+PANEL_H-24}" width="${PAD.right-4}" height="18" rx="2"/>`;
-      svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${curY+PANEL_H-11}">${fmt(lv,0)}</text>`;
-    }
-    if(p==="rsi"){
-      svg+=`<text class="panel-title" x="${PAD.left+4}" y="${curY+14}">RSI</text>`;
-      [20,50,80].forEach(lv=>{
-        const y=curY+18+(1-lv/100)*(PANEL_H-26);
-        svg+=`<line class="ov-line" x1="${PAD.left}" y1="${y}" x2="${totalW-PAD.right}" y2="${y}"/>`;
-      });
-      const pts=[];rsiArr.forEach((v,i)=>{if(v!==null)pts.push(`${xI(i)},${curY+18+(1-v/100)*(PANEL_H-26)}`);});
-      if(pts.length)svg+=`<polyline class="rsi-line" points="${pts.join(" ")}"/>`;
-      const lv=rsiArr[N-1];
-      if(lv!==null){
-        const y=curY+18+(1-lv/100)*(PANEL_H-26);
-        svg+=`<rect class="val-bg-rsi" x="${totalW-PAD.right}" y="${y-9}" width="${PAD.right-4}" height="18" rx="2"/>`;
-        svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${y+4}">${lv.toFixed(2)}</text>`;
-      }
-      // برچسب 100/75/50/25/0 سمت راست
-      [0,25,50,75,100].forEach(lv=>{
-        const y=curY+18+(1-lv/100)*(PANEL_H-26);
-        svg+=`<text class="axis-label" x="${totalW-PAD.right+4}" y="${y+3}">${lv}</text>`;
-      });
-    }
-    if(p==="mfi"){
-      svg+=`<text class="panel-title" x="${PAD.left+4}" y="${curY+14}">MFI</text>`;
-      [20,50,80].forEach(lv=>{
-        const y=curY+18+(1-lv/100)*(PANEL_H-26);
-        svg+=`<line class="ov-line" x1="${PAD.left}" y1="${y}" x2="${totalW-PAD.right}" y2="${y}"/>`;
-      });
-      const pts=[];mfiArr.forEach((v,i)=>{if(v!==null)pts.push(`${xI(i)},${curY+18+(1-v/100)*(PANEL_H-26)}`);});
-      if(pts.length)svg+=`<polyline class="mfi-line" points="${pts.join(" ")}"/>`;
-      const lv=mfiArr[N-1];
-      if(lv!==null){
-        const y=curY+18+(1-lv/100)*(PANEL_H-26);
-        svg+=`<rect class="val-bg-mfi" x="${totalW-PAD.right}" y="${y-9}" width="${PAD.right-4}" height="18" rx="2"/>`;
-        svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${y+4}">${lv.toFixed(2)}</text>`;
-      }
-      [0,25,50,75,100].forEach(lv=>{
-        const y=curY+18+(1-lv/100)*(PANEL_H-26);
-        svg+=`<text class="axis-label" x="${totalW-PAD.right+4}" y="${y+3}">${lv}</text>`;
-      });
-    }
-    if(p==="macd"){
-      svg+=`<text class="panel-title" x="${PAD.left+4}" y="${curY+14}">MACD</text>`;
-      const all=[...macdLine,...signalLine].filter(v=>v!==null);
-      const mMax=Math.max(...all,0.0001),mMin=Math.min(...all,-0.0001);
-      const mR=(mMax-mMin)||1;
-      const yM=v=>curY+18+((mMax-v)/mR)*(PANEL_H-26);
-      svg+=`<line class="ov-line" x1="${PAD.left}" y1="${yM(0)}" x2="${totalW-PAD.right}" y2="${yM(0)}"/>`;
-      const bwd=Math.max(1,chartW/N*0.5);
-      histArr.forEach((v,i)=>{
-        if(v===null)return;
-        const y1=yM(v),y2=yM(0);
-        const x=xI(i)-bwd/2;
-        const h=Math.abs(y2-y1);
-        svg+=`<rect class="${v>=0?"macd-pos":"macd-neg"}" x="${x}" y="${Math.min(y1,y2)}" width="${bwd}" height="${h}"/>`;
-      });
-      const mL=[];macdLine.forEach((v,i)=>{if(v!==null)mL.push(`${xI(i)},${yM(v)}`);});
-      if(mL.length)svg+=`<polyline class="macd-line" points="${mL.join(" ")}"/>`;
-      const sL=[];signalLine.forEach((v,i)=>{if(v!==null)sL.push(`${xI(i)},${yM(v)}`);});
-      if(sL.length)svg+=`<polyline class="macd-signal" points="${sL.join(" ")}"/>`;
-      // برچسب‌های MACD مثل تصویر (سه برچسب)
-      const mNow=macdLine[N-1],sNow=signalLine[N-1],hNow=histArr[N-1];
-      if(mNow!==null){
-        svg+=`<rect class="val-bg-macd" x="${totalW-PAD.right}" y="${curY+26}" width="${PAD.right-4}" height="16" rx="2"/>`;
-        svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${curY+38}">${mNow.toFixed(0)}</text>`;
-      }
-      if(sNow!==null){
-        svg+=`<rect class="val-bg-macd-sig" x="${totalW-PAD.right}" y="${curY+46}" width="${PAD.right-4}" height="16" rx="2"/>`;
-        svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${curY+58}">${sNow.toFixed(0)}</text>`;
-      }
-      if(hNow!==null){
-        svg+=`<rect class="val-bg-macd-hist" x="${totalW-PAD.right}" y="${curY+66}" width="${PAD.right-4}" height="16" rx="2"/>`;
-        svg+=`<text class="val-text" x="${totalW-PAD.right+4}" y="${curY+78}">${hNow.toFixed(0)}</text>`;
-      }
-    }
-    curY+=PANEL_H+16;
-  }
-
-  // محور تاریخ
-  const step=Math.max(1,Math.floor(N/6));
-  for(let i=0;i<N;i+=step){
-    svg+=`<text class="axis-label" x="${xI(i)}" y="${totalH-4}" text-anchor="middle">${esc(dates[i])}</text>`;
-  }
-
-  // لایهٔ تعاملی
-  svg+=`<rect id="chartHit" x="${PAD.left}" y="${PAD.top}" width="${chartW}" height="${totalH-PAD.top-PAD.bottom}" fill="transparent" style="cursor:crosshair"/>`;
-  svg+=`<line id="hoverLine" x1="0" y1="${PAD.top}" x2="0" y2="${totalH-PAD.bottom}" stroke="#176b45" stroke-width=".7" stroke-dasharray="3 2" style="display:none"/>`;
-  svg+=`</svg>`;
-
-  $("chartContainer").innerHTML=svg;
-
-  chartState={closes,opens,highs,lows,volumes,dates,tps,rsiArr,mfiArr,macdLine,signalLine,histArr,startIdx,endIdx,fullH,N,totalW,chartW,PAD,PRICE_H,panels,PANEL_H};
-
-  // رویدادها
-  const hit=$("chartHit");
-  const svgEl=$("mainSvg");
-  const tooltip=$("tooltip");
-  const hoverLine=$("hoverLine");
-  function showHover(clientX,clientY){
-    const rect=svgEl.getBoundingClientRect();
-    const sx=(clientX-rect.left)/rect.width*totalW;
-    const i=Math.round((sx-PAD.left)/chartW*(N-1));
-    if(i<0||i>=N){tooltip.style.display="none";hoverLine.style.display="none";return;}
-    const x=xI(i);
-    hoverLine.setAttribute("x1",x);hoverLine.setAttribute("x2",x);hoverLine.style.display="block";
-    const info=[
-      `<span class="tt-date">${dates[i]}</span>`,
-      `قیمت: ${fmt(closes[i],0)}`,
-      `O:${fmt(opens[i],0)} H:${fmt(highs[i],0)} L:${fmt(lows[i],0)}`,
-      `حجم: ${fmt(volumes[i],0)}`
-    ];
-    if(rsiArr[i]!==null)info.push(`RSI: ${rsiArr[i].toFixed(1)}`);
-    if(mfiArr[i]!==null)info.push(`MFI: ${mfiArr[i].toFixed(1)}`);
-    if(macdLine[i]!==null)info.push(`MACD: ${macdLine[i].toFixed(1)}`);
-    tooltip.innerHTML=info.join("<br>");
-    tooltip.style.display="block";
-    tooltip.style.left=Math.min(window.innerWidth-170,clientX+12)+"px";
-    tooltip.style.top=Math.max(8,clientY-10)+"px";
-  }
-  function hideHover(){tooltip.style.display="none";hoverLine.style.display="none";}
-  hit.addEventListener("mousemove",e=>showHover(e.clientX,e.clientY));
-  hit.addEventListener("mouseleave",hideHover);
-  hit.addEventListener("touchstart",e=>{if(e.touches[0])showHover(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
-  hit.addEventListener("touchmove",e=>{if(e.touches[0])showHover(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
-  hit.addEventListener("touchend",hideHover);
-
-  // pan
-  let panning=false,startX=0,startStart=0,startEnd=0;
-  hit.addEventListener("mousedown",e=>{panning=true;startX=e.clientX;startStart=startIdx;startEnd=endIdx;});
-  window.addEventListener("mousemove",e=>{
-    if(!panning)return;
-    const rect=svgEl.getBoundingClientRect();
-    const dx=(e.clientX-startX)/rect.width*chartW;
-    const shift=Math.round(dx/(chartW/(N-1)));
-    const range=startEnd-startStart;
-    let s=startStart-shift,en=startEnd-shift;
-    if(s<0){s=0;en=range;}
-    if(en>n){en=n;s=Math.max(0,n-range);}
-    viewState.startIdx=s;viewState.endIdx=en;
-    panning=false;drawChart();
+  const hist=resampleHistory(currentData.history,tf);
+  const tv=$("tvChart");
+  if(mainChart){mainChart.remove();mainChart=null;indSeries=[];}
+  tv.innerHTML="";
+  mainChart=LightweightCharts.createChart(tv,{
+    width:tv.clientWidth,
+    height:620,
+    layout:{background:{color:"#fff"},textColor:"#475467",fontFamily:"Tahoma, Arial",fontSize:11},
+    grid:{vertLines:{color:"#f0f2f5"},horzLines:{color:"#f0f2f5"}},
+    rightPriceScale:{borderColor:"#e5e7eb",scaleMargins:{top:0.05,bottom:0.25}},
+    timeScale:{borderColor:"#e5e7eb",timeVisible:false,secondsVisible:false,rightOffset:5,barSpacing:6},
+    crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
+    localization:{locale:"fa-IR"},
+    handleScroll:{mouseWheel:true,pressedMouseMove:true},
+    handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}
   });
-  window.addEventListener("mouseup",()=>{panning=false;});
-  hit.addEventListener("wheel",e=>{
-    e.preventDefault();
-    const factor=e.deltaY>0?1.15:0.85;
-    const cur=endIdx-startIdx;
-    const nw=Math.max(20,Math.min(n,Math.round(cur*factor)));
-    const center=Math.round((startIdx+endIdx)/2);
-    let s=center-Math.round(nw/2),en=s+nw;
-    if(s<0){s=0;en=nw;}
-    if(en>n){en=n;s=Math.max(0,n-nw);}
-    viewState.startIdx=s;viewState.endIdx=en;
-    drawChart();
-  },{passive:false});
+
+  // داده OHLC
+  const ohlc=[], line=[], vol=[];
+  for(const row of hist){
+    const t=toUnixDate(row.dEven);
+    if(!t)continue;
+    const o=num(row.priceFirst)||num(row.pClosing);
+    const h=num(row.priceMax)||num(row.pClosing);
+    const l=num(row.priceMin)||num(row.pClosing);
+    const c=num(row.pClosing);
+    const v=num(row.qTotTran5J);
+    ohlc.push({time:t,open:o,high:h,low:l,close:c});
+    line.push({time:t,value:c});
+    vol.push({time:t,value:v,color:c>=o?"rgba(38,166,154,.5)":"rgba(239,83,80,.5)"});
+  }
+  if(!ohlc.length){tv.innerHTML='<div class="muted" style="padding:20px">داده‌ای موجود نیست</div>';return;}
+
+  // سری اصلی
+  if(chartType==="candle"){
+    mainSeries=mainChart.addCandlestickSeries({
+      upColor:"#26a69a",downColor:"#ef5350",borderUpColor:"#26a69a",borderDownColor:"#ef5350",
+      wickUpColor:"#26a69a",wickDownColor:"#ef5350"
+    });
+    mainSeries.setData(ohlc);
+  }else{
+    mainSeries=mainChart.addLineSeries({color:"#202938",lineWidth:2});
+    mainSeries.setData(line);
+  }
+
+  // اندیکاتورهای روی قیمت
+  const closes=hist.map(x=>num(x.pClosing));
+  if(indState.ma){
+    const s20=sma(closes,20),s50=sma(closes,50);
+    const ma20=mainChart.addLineSeries({color:"#9c27b0",lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+    const ma50=mainChart.addLineSeries({color:"#ff9800",lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+    ma20.setData(hist.map((x,i)=>s20[i]!==null?{time:toUnixDate(x.dEven),value:s20[i]}:null).filter(Boolean));
+    ma50.setData(hist.map((x,i)=>s50[i]!==null?{time:toUnixDate(x.dEven),value:s50[i]}:null).filter(Boolean));
+    indSeries.push(ma20,ma50);
+  }
+  if(indState.bb){
+    const bb=bollinger(closes,20,2);
+    const up=mainChart.addLineSeries({color:"#03a9f4",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false});
+    const mid=mainChart.addLineSeries({color:"#03a9f4",lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+    const lo=mainChart.addLineSeries({color:"#03a9f4",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false});
+    up.setData(hist.map((x,i)=>bb.upper[i]!==null?{time:toUnixDate(x.dEven),value:bb.upper[i]}:null).filter(Boolean));
+    mid.setData(hist.map((x,i)=>bb.mid[i]!==null?{time:toUnixDate(x.dEven),value:bb.mid[i]}:null).filter(Boolean));
+    lo.setData(hist.map((x,i)=>bb.lower[i]!==null?{time:toUnixDate(x.dEven),value:bb.lower[i]}:null).filter(Boolean));
+    indSeries.push(up,mid,lo);
+  }
+
+  // Volume در پنل پایین
+  if(indState.volume){
+    const volSeries=mainChart.addHistogramSeries({
+      priceFormat:{type:"volume"},priceScaleId:"vol",
+      color:"rgba(38,166,154,.5)"
+    });
+    volSeries.priceScale().applyOptions({scaleMargins:{top:0.75,bottom:0}});
+    volSeries.setData(vol);
+    indSeries.push(volSeries);
+  }
+
+  // پنل‌های اندیکاتور اسیلاتور
+  let nextTop=0.75;
+  const panels=[];
+  if(indState.rsi)panels.push({name:"RSI(14)",key:"rsi",data:rsiWilder(closes,14),color:"#673ab7",min:0,max:100,lines:[20,50,80]});
+  if(indState.mfi){
+    const tps=hist.map((x,i)=>(num(x.priceMax)+num(x.priceMin)+num(x.pClosing))/3);
+    panels.push({name:"MFI(14)",key:"mfi",data:mfiWilder(tps,hist.map(x=>num(x.qTotTran5J)),14),color:"#673ab7",min:0,max:100,lines:[20,50,80]});
+  }
+  if(indState.macd){
+    const m=macd(closes,12,26,9);
+    panels.push({name:"MACD(12,26,9)",key:"macd",macdData:m,color:"#2196f3",min:null,max:null,lines:[0]});
+  }
+  const panelCount=panels.length;
+  if(panelCount>0){
+    const panelH=120;
+    for(let i=0;i<panelCount;i++){
+      panels[i].h=panelH;
+    }
+    // ساخت پنل‌ها با addLineSeries روی priceScaleId مستقل
+    panels.forEach((p,idx)=>{
+      const pid="panel"+idx;
+      if(p.key==="rsi"||p.key==="mfi"){
+        const s=mainChart.addLineSeries({
+          color:p.color,lineWidth:1.5,priceScaleId:pid,
+          priceLineVisible:false,lastValueVisible:true,
+          title:p.name
+        });
+        s.priceScale().applyOptions({
+          scaleMargins:{top:0,bottom:0},autoScale:false,
+          borderColor:"#e5e7eb"
+        });
+        s.setData(hist.map((x,i)=>p.data[i]!==null?{time:toUnixDate(x.dEven),value:p.data[i]}:null).filter(Boolean));
+        // سطوح 20/50/80
+        try{s.createPriceLine({price:20,color:"#94a3b8",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:false});}catch(_){}
+        try{s.createPriceLine({price:50,color:"#cbd5e1",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:false});}catch(_){}
+        try{s.createPriceLine({price:80,color:"#94a3b8",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:false});}catch(_){}
+        indSeries.push(s);
+      }else if(p.key==="macd"){
+        const m=p.macdData;
+        const mLine=mainChart.addLineSeries({color:"#2196f3",lineWidth:1.5,priceScaleId:pid,priceLineVisible:false,lastValueVisible:true,title:p.name});
+        const sLine=mainChart.addLineSeries({color:"#ff9800",lineWidth:1.5,priceScaleId:pid,priceLineVisible:false,lastValueVisible:false});
+        const hSeries=mainChart.addHistogramSeries({priceScaleId:pid,priceLineVisible:false,lastValueVisible:false});
+        mLine.priceScale().applyOptions({scaleMargins:{top:0,bottom:0},autoScale:false,borderColor:"#e5e7eb"});
+        mLine.setData(hist.map((x,i)=>m.macdLine[i]!==null?{time:toUnixDate(x.dEven),value:m.macdLine[i]}:null).filter(Boolean));
+        sLine.setData(hist.map((x,i)=>m.signalLine[i]!==null?{time:toUnixDate(x.dEven),value:m.signalLine[i]}:null).filter(Boolean));
+        hSeries.setData(hist.map((x,i)=>m.hist[i]!==null?{time:toUnixDate(x.dEven),value:m.hist[i],color:m.hist[i]>=0?"rgba(38,166,154,.7)":"rgba(239,83,80,.7)"}:null).filter(Boolean));
+        try{mLine.createPriceLine({price:0,color:"#cbd5e1",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:false});}catch(_){}
+        indSeries.push(mLine,sLine,hSeries);
+      }
+    });
+  }
+
+  // ذخیرهٔ ارجاع
+  chartObjs={mainChart,mainSeries,hist,panels,ohlc};
+
+  // legend
+  renderLegend();
+  // اتصال crosshair به legend
+  mainChart.subscribeCrosshairMove(param=>{
+    if(!param.time){renderLegend(null);return;}
+    const idx=hist.findIndex(x=>toUnixDate(x.dEven)===param.time);
+    if(idx<0)return;
+    renderLegend(idx);
+  });
+
+  // تنظیم بازهٔ اولیه
+  const zoomBtn=document.querySelector('.chart-toolbar button[data-zoom].active');
+  const zoom=Number(zoomBtn?.dataset.zoom||120);
+  if(zoom>0&&hist.length>zoom){
+    mainChart.timeScale().setVisibleLogicalRange({from:hist.length-zoom,to:hist.length-1});
+  }
+
+  // resize
+  window.addEventListener("resize",()=>{
+    if(mainChart)mainChart.applyOptions({width:tv.clientWidth});
+  });
 }
 
-/* ---------- UI ---------- */
+function renderLegend(idx){
+  const legend=$("chartLegend");
+  if(!chartObjs){legend.style.display="none";return;}
+  const {hist,panels}=chartObjs;
+  const i=(idx===null||idx===undefined)?hist.length-1:idx;
+  const row=hist[i];
+  if(!row){legend.style.display="none";return;}
+  const closes=hist.map(x=>num(x.pClosing));
+  const o=num(row.priceFirst)||num(row.pClosing);
+  const h=num(row.priceMax)||num(row.pClosing);
+  const l=num(row.priceMin)||num(row.pClosing);
+  const c=num(row.pClosing);
+  const change=o?((c-o)/o*100):0;
+  const rsiArr=rsiWilder(closes,14);
+  const tps=hist.map((x,k)=>(num(x.priceMax)+num(x.priceMin)+num(x.pClosing))/3);
+  const mfiArr=mfiWilder(tps,hist.map(x=>num(x.qTotTran5J)),14);
+  const macdData=macd(closes,12,26,9);
+  const cls=change>=0?"#159455":"#d92d20";
+  const dateStr=toPersianDate(row.dEven);
+  let html=`<div class="lg-sym">${esc(currentData.symbol)} • ${dateStr}</div>`;
+  html+=`<div class="lg-row"><span>O:${fmt(o,0)}</span><span>H:${fmt(h,0)}</span><span>L:${fmt(l,0)}</span><span style="color:${cls}">C:${fmt(c,0)} (${change>=0?"+":""}${change.toFixed(2)}%)</span></div>`;
+  const parts=[];
+  if(indState.rsi&&rsiArr[i]!==null)parts.push(`RSI:${rsiArr[i].toFixed(1)}`);
+  if(indState.mfi&&mfiArr[i]!==null)parts.push(`MFI:${mfiArr[i].toFixed(1)}`);
+  if(indState.macd&&macdData.macdLine[i]!==null)parts.push(`MACD:${macdData.macdLine[i].toFixed(1)}`);
+  if(parts.length)html+=`<div class="lg-row">${parts.map(p=>`<span>${p}</span>`).join("")}</div>`;
+  legend.innerHTML=html;
+  legend.style.display="block";
+}
+
+/* ---------- signals ---------- */
+function detectSignals(d){
+  const h=d.history;const n=h.length;if(n<30)return [];
+  const closes=h.map(x=>num(x.pClosing));
+  const highs=h.map(x=>num(x.priceMax)||num(x.pClosing));
+  const lows=h.map(x=>num(x.priceMin)||num(x.pClosing));
+  const vols=h.map(x=>num(x.qTotTran5J));
+  const dates=h.map(x=>toPersianDate(x.dEven||""));
+  const tps=h.map((x,i)=>(highs[i]+lows[i]+closes[i])/3);
+  const rsi=rsiWilder(closes,14);const mfi=mfiWilder(tps,vols,14);
+  const {macdLine,signalLine}=macd(closes,12,26,9);
+  const sma20=sma(closes,20);const sma50=sma(closes,50);
+  const bb=bollinger(closes,20,2);const vol20=sma(vols,20);
+  const signals=[];
+  const li=n-1,pi=n-2;
+  const push=(type,title,desc,index)=>signals.push({type,title,desc,date:dates[index]});
+  if(macdLine[li]!==null&&signalLine[li]!==null&&macdLine[pi]!==null&&signalLine[pi]!==null){
+    const cNow=macdLine[li]-signalLine[li],cPrev=macdLine[pi]-signalLine[pi];
+    if(cPrev<=0&&cNow>0)push("buy","کراس صعودی MACD","خط MACD از سیگنال بالا زد",li);
+    else if(cPrev>=0&&cNow<0)push("sell","کراس نزولی MACD","خط MACD از سیگنال پایین آمد",li);
+  }
+  if(rsi[li]!==null){
+    const v=rsi[li],vp=rsi[pi];
+    if(v>=70)push("sell","RSI اشباع خرید",`RSI=${v.toFixed(1)} — احتمال اصلاح`,li);
+    else if(v<=30)push("buy","RSI اشباع فروش",`RSI=${v.toFixed(1)} — احتمال بازگشت`,li);
+    else if(vp<50&&v>=50)push("buy","RSI عبور از ۵۰",`RSI=${v.toFixed(1)}`,li);
+    else if(vp>50&&v<=50)push("sell","RSI افت زیر ۵۰",`RSI=${v.toFixed(1)}`,li);
+  }
+  if(mfi[li]!==null){
+    const v=mfi[li];
+    if(v>=80)push("sell","MFI اشباع خرید",`MFI=${v.toFixed(1)}`,li);
+    else if(v<=20)push("buy","MFI اشباع فروش",`MFI=${v.toFixed(1)}`,li);
+  }
+  if(sma20[li]!==null&&sma20[pi]!==null){
+    if(closes[pi]<=sma20[pi]&&closes[li]>sma20[li])push("buy","عبور قیمت از SMA20","قیمت بالای میانگین ۲۰ روزه",li);
+    else if(closes[pi]>=sma20[pi]&&closes[li]<sma20[li])push("sell","افت قیمت زیر SMA20","قیمت زیر میانگین ۲۰ روزه",li);
+  }
+  if(sma50[li]!==null&&sma50[pi]!==null&&sma20[li]!==null&&sma20[pi]!==null){
+    if(sma20[pi]<=sma50[pi]&&sma20[li]>sma50[li])push("buy","کراس طلایی","SMA20 از SMA50 بالا زد",li);
+    else if(sma20[pi]>=sma50[pi]&&sma20[li]<sma50[li])push("sell","کراس مرگ","SMA20 از SMA50 پایین آمد",li);
+  }
+  if(bb.upper[li]!==null&&closes[li]>bb.upper[li])push("sell","برخورد با باند بالای BB","قیمت بالاتر از باند بالایی",li);
+  else if(bb.lower[li]!==null&&closes[li]<bb.lower[li])push("buy","برخورد با باند پایین BB","قیمت پایین‌تر از باند پایینی",li);
+  if(vol20[li]!==null&&vols[li]>vol20[li]*2)push("neutral","حجم مشکوک",`${(vols[li]/vol20[li]).toFixed(1)}× میانگین ۲۰ روزه`,li);
+  const recent30=closes.slice(-30);
+  const support=Math.min(...recent30),resistance=Math.max(...recent30);
+  if(closes[li]>=resistance*0.98)push("neutral","نزدیک مقاومت ۳۰ روزه",`مقاومت: ${fmt(resistance,0)}`,li);
+  if(closes[li]<=support*1.02)push("neutral","نزدیک حمایت ۳۰ روزه",`حمایت: ${fmt(support,0)}`,li);
+  return signals;
+}
+function renderSignalsPanel(signals){
+  const panel=$("signalsPanel");
+  if(!signals.length){panel.innerHTML='<h3>سیگنال‌ها</h3><div class="muted">سیگنالی یافت نشد.</div>';return;}
+  panel.innerHTML='<h3>سیگنال‌های فعال</h3>'+signals.map(s=>`
+    <div class="signal-item ${s.type}">
+      <div class="sig-head"><span>${esc(s.title)}</span><span class="sig-badge">${s.type==="buy"?"خرید":s.type==="sell"?"فروش":"خنثی"}</span></div>
+      <div>${esc(s.desc)}</div>
+      <div class="sig-date">${esc(s.date)}</div>
+    </div>`).join("");
+}
+
+/* ---------- header/tables ---------- */
 function renderHeader(d){
   const cls=d.change>=0?"positive":"negative";
-  const score=computeScore(d);
   $("analysisHeader").innerHTML=`
     <span class="analysis-symbol">${esc(d.symbol)}</span>
     <span class="analysis-name">${esc(d.name||"")}</span>
     <span class="analysis-industry">${esc(d.industry||"—")}</span>
-    <span class="analysis-score ${score>=70?"high":score>=40?"mid":"low"}">امتیاز ${score}</span>
     <span>آخرین: <b>${fmt(d.last,0)}</b></span>
     <span>پایانی: <b>${fmt(d.closing,0)}</b></span>
     <span class="${cls}">تغییر: <b>${fmtPct(d.change)}</b></span>
     <span>تاریخ: <b>${esc(d.date)}</b></span>
+    <span>تعداد روزها: <b>${fmt(d.history.length)}</b></span>
   `;
 }
-function computeScore(d){
-  const closes=d.history.map(x=>num(x.pClosing));
-  if(closes.length<30)return 0;
-  const rsi=rsiWilder(closes,14).slice(-1)[0]||0;
-  const {macdLine,signalLine}=macd(closes,12,26,9);
-  const m=macdLine[macdLine.length-1],s=signalLine[signalLine.length-1];
-  let score=0;
-  if(m!==null&&s!==null&&m>s)score+=20;
-  if(d.realMoney>0)score+=20;
-  if(d.buyerPower>=1.5)score+=20;
-  if(rsi>=40&&rsi<=60)score+=15;
-  else if(rsi<30)score+=10;
-  else if(rsi>70)score+=3;
-  const vols=d.history.map(x=>num(x.qTotTran5J));
-  const avg=vols.slice(-21,-1).reduce((a,b)=>a+b,0)/20;
-  if(vols[vols.length-1]>avg*2)score+=15;
-  const first=closes[Math.max(0,closes.length-90)],last=closes[closes.length-1];
-  if(((last-first)/first)*100>10)score+=10;
-  return Math.max(0,Math.min(100,Math.round(score)));
-}
-function renderSummary(d){
-  $("analysisSummary").innerHTML=`<b>راهنما:</b> با اسکرول یا درگ روی نمودار، زوم و جابه‌جایی کن. روی هر نقطه، Tooltip نمایش داده می‌شود. BB، MA، Volume، RSI، MFI، MACD را از نوار ابزار روشن/خاموش کن.`;
+function renderSummary(){
+  $("analysisSummary").innerHTML=`<b>راهنما:</b> با اسکرول یا درگ روی نمودار زوم/جابه‌جا کن. با حرکت ماوس/انگشت، OHLC و مقادیر اندیکاتورها در گوشهٔ بالا-چپ نمایش داده می‌شود.`;
 }
 function renderTables(d){
   const h=d.history;const n=h.length;
@@ -647,8 +556,6 @@ function renderTables(d){
   const macdVals=macd(closes,12,26,9);
   const macdNow=macdVals.macdLine[macdVals.macdLine.length-1]||0;
   const sigNow=macdVals.signalLine[macdVals.signalLine.length-1]||0;
-  const volAvg=h.slice(-21,-1).map(x=>num(x.qTotTran5J)).reduce((a,b)=>a+b,0)/20;
-  const volNow=num(h[n-1].qTotTran5J);
   $("analysisTables").innerHTML=`
     <div class="analysis-table"><table>
       <thead><tr><th colspan="2">بازدهی</th></tr></thead>
@@ -668,7 +575,6 @@ function renderTables(d){
         <tr><td>RSI(14)</td><td class="val">${rsi.toFixed(1)}</td></tr>
         <tr><td>MFI(14)</td><td class="val">${mfi.toFixed(1)}</td></tr>
         <tr><td>MACD</td><td class="val">${macdNow.toFixed(2)} / سیگنال ${sigNow.toFixed(2)}</td></tr>
-        <tr><td>حجم امروز/میانگین</td><td class="val">${(volNow/volAvg).toFixed(2)}×</td></tr>
       </tbody>
     </table></div>
     <div class="analysis-table"><table>
@@ -686,66 +592,48 @@ $("loadSymbol").addEventListener("click",async()=>{
   const q=$("symbolQuery").value.trim();
   if(!q){msg("analysisMessage","نام نماد را وارد کن.");return;}
   try{
-    msg("analysisMessage","در حال دریافت کل تاریخچه…");
+    msg("analysisMessage","در حال دریافت کل تاریخچه (این ممکن است چند ثانیه طول بکشد)…");
     const found=await searchInstrument(q);
     if(!found.length)throw new Error("نمادی پیدا نشد.");
-    const d=await loadSingleInstrument(found[0],1000);
+    const d=await loadSingleInstrument(found[0]);
     currentData=d;
-    viewState.startIdx=0;viewState.endIdx=0;viewState.zoom=Number(document.querySelector('.chart-toolbar button[data-zoom].active')?.dataset.zoom||120);
     $("chartCard").style.display="block";
-    renderHeader(d);renderSummary(d);renderTables(d);
-    drawChart();
-    msg("analysisMessage",`اطلاعات ${d.symbol} دریافت شد. ${d.history.length} روز تاریخچه.`);
+    renderHeader(d);renderSummary();renderTables(d);
+    renderSignalsPanel(detectSignals(d));
+    buildChart();
+    msg("analysisMessage",`اطلاعات ${d.symbol} دریافت شد. ${d.history.length} روز تاریخچه از ${toPersianDate(d.history[0].dEven)} تا ${toPersianDate(d.history[d.history.length-1].dEven)}.`);
   }catch(e){msg("analysisMessage","خطا: "+e.message);}
 });
 
-// toolbar
 document.querySelectorAll('.chart-toolbar button[data-zoom]').forEach(b=>{
   b.addEventListener("click",()=>{
     document.querySelectorAll('.chart-toolbar button[data-zoom]').forEach(x=>x.classList.remove("active"));
     b.classList.add("active");
-    if(!currentData)return;
-    viewState.zoom=Number(b.dataset.zoom);
-    viewState.startIdx=0;viewState.endIdx=0;
-    drawChart();
+    if(!mainChart||!chartObjs)return;
+    const z=Number(b.dataset.zoom),n=chartObjs.hist.length;
+    if(z===0)mainChart.timeScale().fitContent();
+    else mainChart.timeScale().setVisibleLogicalRange({from:Math.max(0,n-z),to:n-1});
+  });
+});
+document.querySelectorAll('.chart-toolbar button[data-type]').forEach(b=>{
+  b.addEventListener("click",()=>{
+    document.querySelectorAll('.chart-toolbar button[data-type]').forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    chartType=b.dataset.type;
+    if(currentData)buildChart();
   });
 });
 document.querySelectorAll('.chart-toolbar button[data-ind]').forEach(b=>{
   b.addEventListener("click",()=>{
-    const ind=b.dataset.ind;
-    indState[ind]=!indState[ind];
-    b.classList.toggle("active",indState[ind]);
-    drawChart();
+    const k=b.dataset.ind;
+    indState[k]=!indState[k];
+    b.classList.toggle("active",indState[k]);
+    if(currentData)buildChart();
   });
 });
-$("zoomIn").addEventListener("click",()=>{
-  if(!currentData)return;
-  const n=currentData.history.length;
-  const cur=(viewState.endIdx||n)-(viewState.startIdx||0);
-  const nw=Math.max(20,Math.round(cur*0.8));
-  const center=Math.round(((viewState.startIdx||0)+(viewState.endIdx||n))/2);
-  let s=center-Math.round(nw/2),en=s+nw;
-  if(s<0){s=0;en=nw;}if(en>n){en=n;s=Math.max(0,n-nw);}
-  viewState.startIdx=s;viewState.endIdx=en;drawChart();
-});
-$("zoomOut").addEventListener("click",()=>{
-  if(!currentData)return;
-  const n=currentData.history.length;
-  const cur=(viewState.endIdx||n)-(viewState.startIdx||0);
-  const nw=Math.min(n,Math.round(cur*1.25));
-  const center=Math.round(((viewState.startIdx||0)+(viewState.endIdx||n))/2);
-  let s=center-Math.round(nw/2),en=s+nw;
-  if(s<0){s=0;en=nw;}if(en>n){en=n;s=Math.max(0,n-nw);}
-  viewState.startIdx=s;viewState.endIdx=en;drawChart();
-});
-$("resetZoom").addEventListener("click",()=>{
-  viewState.startIdx=0;viewState.endIdx=0;drawChart();
-});
 $("tf").addEventListener("change",()=>{
-  viewState.startIdx=0;viewState.endIdx=0;drawChart();
+  if(currentData)buildChart();
 });
-
-// tabs
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
   document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
